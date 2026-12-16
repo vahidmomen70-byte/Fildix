@@ -9,6 +9,8 @@ import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.UUID
+import java.net.HttpURLConnection
+import java.net.URL
 
 data class LicenseStatus(
     val isValid: Boolean,
@@ -28,6 +30,8 @@ object LicenseManager {
     private const val TRIAL_START_KEY = "trial_started_at"
     private const val TRIAL_DAYS = 14L
     private const val DAY_MS = 24L * 60L * 60L * 1000L
+    // Activation server endpoint (server/license-worker). Leave blank to use offline activation only.
+    private const val LICENSE_SERVER_URL = ""
 
     // Public verification key only. Never include the private signing key in the APK or repository.
     private const val PUBLIC_KEY_PEM = """
@@ -62,15 +66,43 @@ QtbdQ4F18KqJVW0obqFb5gXWGC0u2V8QssPBC8+avNNLAgMBAAE=
         return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
+    /** Blocking call: run it off the main thread. */
     fun activate(context: Context, rawCode: String): String? {
         val code = rawCode.trim()
-        val verified = verify(context, code)
-        if (verified != null) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(LICENSE_KEY, code).apply()
-            return null
+        if (verify(context, code) == null) {
+            return "کد لایسنس معتبر نیست، برای این دستگاه صادر نشده یا اعتبار آن پایان یافته است."
         }
-        return "کد لایسنس معتبر نیست، برای این دستگاه صادر نشده یا اعتبار آن پایان یافته است."
+        if (LICENSE_SERVER_URL.isNotBlank()) {
+            val reply = try {
+                postActivation(code, getDeviceId(context))
+            } catch (_: Exception) {
+                return "برای فعال‌سازی اولیه به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید."
+            }
+            if (!reply.optBoolean("ok", false)) {
+                return reply.optString("message", "فعال‌سازی توسط سرور رد شد.")
+            }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(LICENSE_KEY, code).apply()
+        return null
+    }
+
+    private fun postActivation(code: String, deviceId: String): JSONObject {
+        val connection = URL(LICENSE_SERVER_URL).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val body = JSONObject().put("code", code).put("deviceId", deviceId).toString()
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            return JSONObject(text.ifBlank { "{}" })
+        } finally {
+            connection.disconnect()
+        }
     }
 
     fun getStatus(context: Context): LicenseStatus {
