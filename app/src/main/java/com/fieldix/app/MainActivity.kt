@@ -1311,6 +1311,7 @@ private fun UnifiedPointEntryScreen(
     var drillName by rememberSaveable { mutableStateOf("") }
     var drillAzimuth by rememberSaveable { mutableStateOf("") }
     var drillDepth by rememberSaveable { mutableStateOf("") }
+    var drillDepthActual by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(initialRecord) {
         initialRecord?.let { r ->
@@ -1319,7 +1320,7 @@ private fun UnifiedPointEntryScreen(
             lithology = r.lithology; colour = r.colour; colourModifier = r.colourModifier; contact = r.contact
             alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
             indexMine = r.indexMine
-            drillName = r.drillName; drillAzimuth = r.drillAzimuth; drillDepth = r.drillDepth
+            drillName = r.drillName; drillAzimuth = r.drillAzimuth; drillDepth = r.drillDepth; drillDepthActual = r.drillDepthActual
             structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = derivedDipDirection(r.azimuth)
             length = r.length; thickness = r.thickness
             typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
@@ -1387,7 +1388,7 @@ private fun UnifiedPointEntryScreen(
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
-        drillName = ""; drillAzimuth = ""; drillDepth = ""
+        drillName = ""; drillAzimuth = ""; drillDepth = ""; drillDepthActual = ""
         autoGpsIfEnabled()
     }
 
@@ -1585,6 +1586,7 @@ private fun UnifiedPointEntryScreen(
                             Box(Modifier.weight(1f)) { InputField("ازیموت (Azimuth)", drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
                             Box(Modifier.weight(1f)) { InputField("عمق پیشنهادی (m)", drillDepth, { drillDepth = it }, numeric = true) }
                         }
+                        InputField("عمق واقعی (m) (Actual depth)", drillDepthActual, { drillDepthActual = it }, numeric = true)
                     }
                 }
             }
@@ -1651,7 +1653,8 @@ private fun UnifiedPointEntryScreen(
                             description = description.trim(),
                             drillName = drillName.trim(),
                             drillAzimuth = drillAzimuth.trim(),
-                            drillDepth = drillDepth.trim().replace(',', '.')
+                            drillDepth = drillDepth.trim().replace(',', '.'),
+                            drillDepthActual = drillDepthActual.trim().replace(',', '.')
                         )
                         scope.launch {
                             saving = true

@@ -22,26 +22,26 @@ suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri
         val records = dao.getAllFieldPoints()
         val sheet = workbook.createSheet("FIELDIX", 0)
         writeRow(sheet, 0, listOf(
-            "FID", "Id", "WPT_NO", "Date", "Geologist", "Profile_No",
-            "X_UTM", "Y_UTM", "Z_UTM", "Lithology", "colour", "colour Modifier",
-            "Contact", "Mineral", "Alt_Weak", "Alt_Modrate", "Alt_Strong",
+            "WPT_NO", "Date", "Geologist", "Profile_No", "X_UTM", "Y_UTM", "Z_UTM",
+            "Lithology", "colour", "colour Modifier", "Contact",
+            "Mineral", "Alt_Weak", "Alt_Modrate", "Alt_Strong",
             "Structur", "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
-            "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault",
-            "Anlz", "Anlz_Typ", "Pic_Num", "Describe",
-            "Prop_BH/TR", "Rake",
-            "Drill_Name", "Drill_Azimuth", "Drill_Depth"
+            "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault", "Rake",
+            "Anlz", "Anlz_Typ", "Prop_BH/TR", "Pic_Num", "Describe",
+            "Drill_Name", "Drill_Azimuth", "Drill_Depth_Proposed", "Drill_Depth_Actual",
+            "FID", "Id"
         ))
         records.forEachIndexed { index, row ->
             writeRow(sheet, index + 1, listOf(
-                row.fid, row.id.toString(), row.wptNo,
-                row.date, row.geologist, row.profileNo, row.xUtm, row.yUtm, row.zUtm,
+                row.wptNo, row.date, row.geologist, row.profileNo,
+                row.xUtm, row.yUtm, row.zUtm,
                 row.lithology, row.colour, row.colourModifier, row.contact,
                 row.mineral, row.weak, row.moderate, row.strong,
-                row.structure, row.azimuth, row.dip, row.dipDirection, row.length,
-                row.thickness, row.typeFault, row.faultAzimuth, row.faultDip,
-                row.faultDipDirection, row.anlz, row.anlzTyp,
-                row.picNum, row.description, row.propBhTr, row.rake,
-                row.drillName, row.drillAzimuth, row.drillDepth
+                row.structure, row.azimuth, row.dip, row.dipDirection, row.length, row.thickness,
+                row.typeFault, row.faultAzimuth, row.faultDip, row.faultDipDirection, row.rake,
+                row.anlz, row.anlzTyp, row.propBhTr, row.picNum, row.description,
+                row.drillName, row.drillAzimuth, row.drillDepth, row.drillDepthActual,
+                row.fid, row.id.toString()
             ))
         }
         workbook.write()
