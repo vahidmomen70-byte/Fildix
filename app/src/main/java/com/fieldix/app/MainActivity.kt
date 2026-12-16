@@ -1144,7 +1144,7 @@ private fun MinAltScreen(
 /** Six section tabs in one row. The selected tab is filled with the primary color. */
 @Composable
 private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Structural", "Fault", "SMP & DESC")
+    val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Structural", "Fault", "SMP & DESC", "Drilling")
     Row(
         Modifier
             .fillMaxWidth()
@@ -1307,6 +1307,16 @@ private fun UnifiedPointEntryScreen(
     var expandedSection by rememberSaveable { mutableIntStateOf(1) }
     var dipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var faultDipDirectionManual by rememberSaveable { mutableStateOf(false) }
+    var oldWorks by rememberSaveable { mutableStateOf(false) }
+    var holeId by rememberSaveable { mutableStateOf("") }
+    var holeAzimuth by rememberSaveable { mutableStateOf("") }
+    var holeDip by rememberSaveable { mutableStateOf("") }
+    var holeTotalDepth by rememberSaveable { mutableStateOf("") }
+    var holeFrom by rememberSaveable { mutableStateOf("") }
+    var holeTo by rememberSaveable { mutableStateOf("") }
+    var coreRecovery by rememberSaveable { mutableStateOf("") }
+    var rqd by rememberSaveable { mutableStateOf("") }
+    var holeRemark by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(initialRecord) {
         initialRecord?.let { r ->
@@ -1563,6 +1573,34 @@ private fun UnifiedPointEntryScreen(
                             minLines = 3,
                             maxLines = 6
                         )
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = oldWorks, onCheckedChange = { oldWorks = it })
+                            Text("الد ورک (Old works)", color = LightText)
+                        }
+                    }
+                }
+            }
+
+            if (expandedSection == 7) item {
+                FormPanel(title = "7. Drilling | گمانه") {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) { InputField("Hole_ID", holeId, { holeId = it }) }
+                            Box(Modifier.weight(1f)) { InputField("Total_Depth (m)", holeTotalDepth, { holeTotalDepth = it }, numeric = true) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) { InputField("Azimuth (000–360)", holeAzimuth, { holeAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
+                            Box(Modifier.weight(1f)) { InputField("Dip (00–90)", holeDip, { holeDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) { InputField("From (m)", holeFrom, { holeFrom = it }, numeric = true) }
+                            Box(Modifier.weight(1f)) { InputField("To (m)", holeTo, { holeTo = it }, numeric = true) }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) { InputField("Core_Recovery (%)", coreRecovery, { coreRecovery = it }, numeric = true) }
+                            Box(Modifier.weight(1f)) { InputField("RQD (%)", rqd, { rqd = it }, numeric = true) }
+                        }
+                        InputField("Remark", holeRemark, { holeRemark = it })
                     }
                 }
             }
