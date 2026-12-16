@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +43,8 @@ fun LicenseScreen(
     var code by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
     var deviceId by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(Unit) { deviceId = LicenseManager.getDeviceId(context) }
@@ -156,8 +161,15 @@ fun LicenseScreen(
                         )
                     )
                     Button(
-                        onClick = { feedback = onActivate(code) ?: "لایسنس با موفقیت فعال شد." },
-                        enabled = code.isNotBlank(),
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { onActivate(code) }
+                                busy = false
+                                feedback = result ?: "لایسنس با موفقیت فعال شد."
+                            }
+                        },
+                        enabled = code.isNotBlank() && !busy,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("فعال‌سازی", fontWeight = FontWeight.Bold) }
