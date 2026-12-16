@@ -1,0 +1,2138 @@
+package com.fieldix.app
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import android.os.CancellationSignal
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Calendar
+import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.widget.Toast
+import com.fieldix.app.data.FieldixDatabase
+import com.fieldix.app.data.FieldixDao
+import com.fieldix.app.data.WaypointEntity
+import com.fieldix.app.data.LithologyEntity
+import com.fieldix.app.data.MinAltEntity
+import com.fieldix.app.data.StructuralEntity
+import com.fieldix.app.data.FaultEntity
+import com.fieldix.app.data.SampleDescEntity
+import com.fieldix.app.data.FieldPointEntity
+import com.fieldix.app.data.migrateLegacyFieldData
+import com.fieldix.app.licensing.LicenseManager
+import com.fieldix.app.licensing.LicenseScreen
+
+private var activeThemeKey by mutableStateOf("ocean")
+private val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFF102A43) }
+private val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); else -> Color.White }
+private val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); else -> Color(0xFF1D4966) }
+private val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); else -> Color(0xFF36A6A6) }
+private val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFFF0F6F7) }
+private val LightText: Color get() = if (activeThemeKey == "dark") Color(0xFFF2F5F7) else Color(0xFF102A43)
+private val MenuText: Color get() = if (activeThemeKey == "light") Color(0xFF102A43) else Color(0xFFF0F6F7)
+private val SecondaryText: Color get() = if (activeThemeKey == "dark") Color(0xFFB0BEC5) else Color(0xFF5C7180)
+private const val PREFS = "fieldix_local_data"
+private const val POINTS_KEY = "wp_points"
+private const val LITHOLOGY_KEY = "lithology_records"
+private const val MIN_ALT_KEY = "min_alt_records"
+private const val STRUCTURAL_KEY = "structural_records"
+private const val FAULT_KEY = "fault_records"
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val scheme = if (activeThemeKey == "dark") darkColorScheme(
+                primary = MineralGreen, onPrimary = Color(0xFF102A43),
+                secondary = Color(0xFF4D7188), onSecondary = Color.White,
+                background = FormBackground, onBackground = LightText,
+                surface = CardSurface, onSurface = LightText,
+                surfaceVariant = Color(0xFF263746), onSurfaceVariant = SecondaryText
+            ) else lightColorScheme(
+                primary = MineralGreen, onPrimary = Color.White,
+                secondary = Color(0xFF1D4966), onSecondary = Color.White,
+                background = FormBackground, onBackground = LightText,
+                surface = CardSurface, onSurface = LightText,
+                surfaceVariant = Color(0xFFDCE7EC), onSurfaceVariant = SecondaryText
+            )
+            MaterialTheme(colorScheme = scheme) { FieldixApp() }
+        }
+    }
+}
+
+private data class Section(val name: String, val detail: String)
+private val referenceListDefinitions = listOf(
+    "rock" to "Lithology | سنگ‌شناسی",
+    "color" to "Colour | رنگ",
+    "colorModifier" to "Colour Modifier | اصلاح‌کننده رنگ",
+    "mineral" to "Mineral | کانی",
+    "alterationWeak" to "Alt_Weak | دگرسانی ضعیف",
+    "alterationModerate" to "Alt_Modrate | دگرسانی متوسط",
+    "alterationStrong" to "Alt_Strong | دگرسانی شدید",
+    "structure" to "Structur | ساختار",
+    "typeFault" to "Type_Fault | نوع گسل"
+)
+private val sections = listOf(
+    Section("WP & CS", "نقاط برداشت و مختصات"),
+    Section("Lithology", "سنگ‌شناسی و تماس‌ها"),
+    Section("MIN & ALT", "کانی‌سازی و دگرسانی"),
+    Section("Structural", "ساختارهای زمین‌شناسی"),
+    Section("Fault", "اطلاعات گسل‌ها"),
+    Section("SMP & DESC", "نمونه‌ها و توضیحات")
+)
+
+private data class LithologyRecord(
+    val waypoint: String, val lithology: String, val colour: String,
+    val colourModifier: String, val contact: String
+) {
+    fun encode() = listOf(waypoint, lithology, colour, colourModifier, contact).joinToString("|")
+}
+
+private fun loadLithology(context: Context): List<LithologyRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(LITHOLOGY_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 5) LithologyRecord(p[0], p[1], p[2], p[3], p[4]) else null
+        } ?: emptyList()
+
+private fun saveLithology(context: Context, records: List<LithologyRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(LITHOLOGY_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
+private data class MinAltRecord(
+    val waypoint: String, val mineralization: String,
+    val altWeak: String, val altModerate: String, val altStrong: String
+) {
+    fun encode() = listOf(waypoint, mineralization, altWeak, altModerate, altStrong).joinToString("|")
+}
+
+private fun loadMinAlt(context: Context): List<MinAltRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(MIN_ALT_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 5) MinAltRecord(p[0], p[1], p[2], p[3], p[4]) else null
+        } ?: emptyList()
+
+private fun saveMinAlt(context: Context, records: List<MinAltRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(MIN_ALT_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
+private data class StructuralRecord(
+    val waypoint: String, val structure: String, val azimuth: String,
+    val dip: String, val dipDirection: String, val length: String, val thickness: String
+) {
+    fun encode() = listOf(waypoint, structure, azimuth, dip, dipDirection, length, thickness).joinToString("|")
+}
+
+private fun loadStructural(context: Context): List<StructuralRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(STRUCTURAL_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 7) StructuralRecord(p[0], p[1], p[2], p[3], p[4], p[5], p[6]) else null
+        } ?: emptyList()
+
+private fun saveStructural(context: Context, records: List<StructuralRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(STRUCTURAL_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
+private data class FaultRecord(
+    val waypoint: String, val typeFault: String, val azimuth: String,
+    val dip: String, val dipDirection: String, val rake: String
+) {
+    fun encode() = listOf(waypoint, typeFault, azimuth, dip, dipDirection, rake).joinToString("|")
+}
+
+private fun loadFaults(context: Context): List<FaultRecord> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(FAULT_KEY, emptySet())
+        ?.mapNotNull { value ->
+            val p = value.split("|")
+            if (p.size == 6) FaultRecord(p[0], p[1], p[2], p[3], p[4], p[5]) else null
+        } ?: emptyList()
+
+private fun saveFaults(context: Context, records: List<FaultRecord>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit().putStringSet(FAULT_KEY, records.map { it.encode() }.toSet()).apply()
+}
+
+private data class Waypoint(
+    val number: String, val date: String, val geologist: String,
+    val profile: String, val x: String, val y: String, val z: String
+) {
+    fun encode() = listOf(number, date, geologist, profile, x, y, z).joinToString("|")
+    companion object {
+        fun decode(value: String): Waypoint? {
+            val p = value.split("|")
+            if (p.size != 7) return null
+            return Waypoint(p[0], p[1], p[2], p[3], p[4], p[5], p[6])
+        }
+    }
+}
+
+@Composable
+private fun FieldixApp() {
+    var page by rememberSaveable { mutableStateOf("home") }
+    var selected by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", "ocean") ?: "ocean") }
+    var fontScale by rememberSaveable { mutableFloatStateOf(settingsPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)) }
+    SideEffect { activeThemeKey = selectedTheme }
+    val baseDensity = LocalDensity.current
+    val database = remember(context) { FieldixDatabase.getInstance(context) }
+    val dao = remember(database) { database.fieldixDao() }
+    val scope = rememberCoroutineScope()
+    val referenceFileNames = remember(context) {
+        mutableStateMapOf<String, String>().apply {
+            referenceListDefinitions.forEach { (key, _) ->
+                val saved = settingsPrefs.getString("reference_file_" + key, "") ?: ""
+                if (saved.isNotBlank()) put(key, saved)
+            }
+        }
+    }
+    var activeReferenceKey by rememberSaveable { mutableStateOf("rock") }
+    val referencePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val targetKey = activeReferenceKey
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) { XlsxReferenceImporter.importList(context, uri, targetKey) }
+                }.onSuccess { imported ->
+                    FieldixReferenceData.setImported(imported.values)
+                    referenceFileNames[targetKey] = imported.fileName
+                    settingsPrefs.edit().putString("reference_file_" + targetKey, imported.fileName).apply()
+                    Toast.makeText(context, "فهرست این بخش با موفقیت بارگذاری شد.", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "خواندن فهرست ناموفق بود.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    LaunchedEffect(context) {
+        val savedReferences = withContext(Dispatchers.IO) { XlsxReferenceImporter.loadSaved(context) }
+        if (savedReferences != null) FieldixReferenceData.setImported(savedReferences)
+    }
+    var licenseStatus by remember { mutableStateOf(LicenseManager.getStatus(context)) }
+    var draftWaypoint by remember { mutableStateOf<Waypoint?>(null) }
+    val pendingLithology = remember { mutableStateListOf<LithologyRecord>() }
+    val pendingMinAlt = remember { mutableStateListOf<MinAltRecord>() }
+    val pendingStructural = remember { mutableStateListOf<StructuralRecord>() }
+    val pendingFaults = remember { mutableStateListOf<FaultRecord>() }
+    val pendingSamples = remember { mutableStateListOf<SampleDescEntity>() }
+
+    BackHandler(enabled = page != "home") {
+        page = when (page) {
+            "point_detail" -> "recorded"
+            else -> "home"
+        }
+    }
+
+    LaunchedEffect(database) {
+        migrateLegacyFieldData(context, database)
+    }
+
+    val fieldPointRows by dao.observeFieldPoints().collectAsState(initial = emptyList())
+
+    val points = fieldPointRows.map {
+        Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
+    }
+    val collectionPoints = draftWaypoint?.let { draft -> points.filterNot { it.number == draft.number } + draft } ?: points
+    val lithologyRecords = fieldPointRows.map {
+        LithologyRecord(it.wptNo, it.lithology, it.colour, it.colourModifier, it.contact)
+    }
+    val minAltRecords = fieldPointRows.map {
+        MinAltRecord(it.wptNo, it.mineral, it.weak, it.moderate, it.strong)
+    }
+    val structuralRecords = fieldPointRows.map {
+        StructuralRecord(it.wptNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
+    }
+    val faultRecords = fieldPointRows.map {
+        FaultRecord(it.wptNo, it.typeFault, it.faultAzimuth, it.faultDip, it.faultDipDirection, it.rake)
+    }
+    val sampleDescRows = fieldPointRows.map {
+        SampleDescEntity(
+            waypointNo = it.wptNo,
+            sampleId = it.anlz,
+            analysisType = it.anlzTyp,
+            property = it.propBhTr,
+            picNum = it.picNum,
+            description = it.description
+        )
+    }
+
+    CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
+    Surface(Modifier.fillMaxSize(), color = Navy) {
+        when (page) {
+            "about" -> AboutScreen { page = "home" }
+            "settings" -> SettingsScreen(
+                selectedTheme = selectedTheme, fontScale = fontScale,
+                referenceFileNames = referenceFileNames,
+                onImportReference = { key ->
+                    activeReferenceKey = key
+                    referencePicker.launch(arrayOf(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel"
+                    ))
+                },
+                onThemeChange = { selectedTheme = it; settingsPrefs.edit().putString("theme_mode", it).apply() },
+                onFontScaleChange = { fontScale = it; settingsPrefs.edit().putFloat("font_scale", it).apply() },
+                onResetData = {
+                    scope.launch {
+                        dao.clearAllFieldData()
+                        settingsPrefs.edit()
+                            .remove(POINTS_KEY)
+                            .remove(LITHOLOGY_KEY)
+                            .remove(MIN_ALT_KEY)
+                            .remove(STRUCTURAL_KEY)
+                            .remove(FAULT_KEY)
+                            .remove("sample_desc_records")
+                            .remove("work_date")
+                            .remove("geologist")
+                            .remove("profile_no")
+                            .putInt("next_wpt", 1)
+                            .apply()
+                        draftWaypoint = null
+                        pendingLithology.clear()
+                        pendingMinAlt.clear()
+                        pendingStructural.clear()
+                        pendingFaults.clear()
+                        pendingSamples.clear()
+                        selected = ""
+                        page = "home"
+                    }
+                },
+                onBack = { page = "home" }
+            )
+            "export" -> ExcelExportScreen(
+                dao = dao,
+                onBack = { page = "home" }
+            )
+            "license" -> LicenseScreen(
+                status = licenseStatus,
+                onActivate = { code ->
+                    val result = LicenseManager.activate(context, code)
+                    licenseStatus = LicenseManager.getStatus(context)
+                    result
+                },
+                onBack = { page = "home" }
+            )
+            "recorded" -> RecordedPointsScreen(
+                points = points, onBack = { page = "home" },
+                onPointClick = { number -> selected = number; page = "point_detail" },
+                onEditPoint = { number -> selected = number; page = "entry_edit" }
+            )
+            "point_detail" -> {
+                val record = fieldPointRows.firstOrNull { it.wptNo == selected }
+                if (record == null) {
+                    PlaceholderScreen("جزئیات نقطه", "این نقطه دیگر در فهرست نقاط ثبت‌شده وجود ندارد.") {
+                        page = "recorded"
+                    }
+                } else {
+                    UnifiedPointDetailsScreen(
+                        record = record,
+                        onBack = { page = "recorded" },
+                        onEdit = { page = "entry_edit" },
+                        onDeletePoint = {
+                            scope.launch {
+                                dao.deleteFieldPoint(selected)
+                                dao.deleteWaypoint(selected)
+                                page = "recorded"
+                            }
+                        }
+                    )
+                }
+            }
+            "entry" -> UnifiedPointEntryScreen(
+                points = points,
+                previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.firstOrNull { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
+                initialRecord = null,
+                onBack = { page = "home" },
+                onSave = { record ->
+                    dao.upsertFieldPoint(record)
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putString("work_date", record.date).putString("geologist", record.geologist)
+                        .putString("profile_no", record.profileNo)
+                        .putInt("next_wpt", (record.wptNo.toIntOrNull() ?: 0) + 1).apply()
+                }
+            )
+            "entry_edit" -> {
+                val existing = fieldPointRows.firstOrNull { it.wptNo == selected }
+                if (existing == null) PlaceholderScreen("ویرایش نقطه", "اطلاعات نقطه پیدا نشد.") { page = "recorded" }
+                else UnifiedPointEntryScreen(
+                    points = points,
+                    previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.firstOrNull { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
+                    initialRecord = existing,
+                    onBack = { page = "recorded" },
+                    onSave = { updated -> dao.upsertFieldPoint(updated.copy(id = existing.id, fid = existing.fid)) }
+                )
+            }
+            "wp" -> WaypointScreen(
+                onBack = { page = "home" },
+                onSaved = { point -> draftWaypoint = point }
+            )
+            "fault" -> FaultScreen(
+                points = collectionPoints,
+                records = faultRecords + pendingFaults,
+                onBack = { page = "home" },
+                onSaved = { record -> pendingFaults.clear(); pendingFaults.add(record) }
+            )
+            "structural" -> StructuralScreen(
+                points = collectionPoints,
+                records = structuralRecords + pendingStructural,
+                onBack = { page = "home" },
+                onSaved = { record -> pendingStructural.clear(); pendingStructural.add(record) }
+            )
+            "minalt" -> MinAltScreen(
+                points = collectionPoints,
+                records = minAltRecords + pendingMinAlt,
+                onBack = { page = "home" },
+                onSaved = { record -> pendingMinAlt.clear(); pendingMinAlt.add(record) }
+            )
+            "lithology" -> LithologyScreen(
+                points = collectionPoints,
+                records = lithologyRecords + pendingLithology,
+                onBack = { page = "home" },
+                onSaved = { record -> pendingLithology.clear(); pendingLithology.add(record) }
+            )
+            "section" -> if (selected == "SMP & DESC") {
+                SampleDescScreen(
+                    pointNumbers = collectionPoints.map { it.number },
+                    records = sampleDescRows + pendingSamples,
+                    onAdd = { pendingSamples.clear(); pendingSamples.add(it) },
+                    onBack = { page = "home" }
+                )
+            } else {
+                PlaceholderScreen(
+                    selected,
+                    "فرم این بخش در مرحله بعد مطابق ساختار تأییدشده FIELDIX پیاده‌سازی می‌شود."
+                ) { page = "home" }
+            }
+            else -> HomeScreen(
+                onSettings = { page = "settings" },
+                onSection = {
+                    if (!licenseStatus.canCollect) page = "license" else page = "entry"
+                },
+                onRecorded = { page = "recorded" },
+                onExport = { page = "export" },
+                onAbout = { page = "about" },
+                onLicense = { page = "license" },
+                licenseLabel = when {
+                    licenseStatus.isValid -> "لایسنس فعال"
+                    licenseStatus.isTrial -> "دوره آزمایشی فعال"
+                    else -> "فعال‌سازی لایسنس"
+                },
+                draftWaypoint = draftWaypoint,
+                pendingCount = pendingLithology.size + pendingMinAlt.size + pendingStructural.size + pendingFaults.size + pendingSamples.size,
+                onFinalizePoint = {
+                    val point = draftWaypoint
+                    if (point != null) scope.launch {
+                        dao.savePointBundle(
+                            WaypointEntity(point.number, point.date, point.geologist, point.profile, point.x, point.y, point.z),
+                            pendingLithology.map { LithologyEntity(waypointNo=it.waypoint, lithology=it.lithology, colour=it.colour, colourModifier=it.colourModifier, contact=it.contact) },
+                            pendingMinAlt.map { MinAltEntity(waypointNo=it.waypoint, mineralization=it.mineralization, altWeak=it.altWeak, altModerate=it.altModerate, altStrong=it.altStrong) },
+                            pendingStructural.map { StructuralEntity(waypointNo=it.waypoint, structure=it.structure, azimuth=it.azimuth, dip=it.dip, dipDirection=it.dipDirection, length=it.length, thickness=it.thickness) },
+                            pendingFaults.map { FaultEntity(waypointNo=it.waypoint, typeFault=it.typeFault, azimuth=it.azimuth, dip=it.dip, dipDirection=it.dipDirection, rake=it.rake) },
+                            pendingSamples.toList()
+                        )
+                        pendingLithology.clear(); pendingMinAlt.clear(); pendingStructural.clear()
+                        pendingFaults.clear(); pendingSamples.clear(); draftWaypoint = null
+                    }
+                }
+            )
+        }
+    }
+    }
+}
+
+private fun loadPoints(context: Context): List<Waypoint> =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .getStringSet(POINTS_KEY, emptySet())
+        ?.mapNotNull { Waypoint.decode(it) }
+        ?.sortedBy { it.number.toIntOrNull() ?: 0 }
+        ?: emptyList()
+
+private fun savePoints(context: Context, points: List<Waypoint>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putStringSet(POINTS_KEY, points.map { it.encode() }.toSet())
+        .apply()
+}
+
+@Composable
+private fun HomeScreen(
+    onSettings: () -> Unit,
+    onSection: (String) -> Unit, onRecorded: () -> Unit, onExport: () -> Unit,
+    onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String,
+    draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(20.dp)) {
+        Text("FIELDIX", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", color = MenuText, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        if (draftWaypoint != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = MenuCardSurface)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("پیش‌نویس نقطه ${draftWaypoint.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                    Text("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", color = MenuText, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onFinalizePoint, modifier = Modifier.fillMaxWidth()) {
+                        Text("ذخیره نهایی تمام اطلاعات نقطه")
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("چرخه ثبت نقطه", color = MineralGreen, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "اطلاعات هر شش بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود.",
+                    color = MenuText, fontSize = 14.sp
+                )
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = { onSection("WP & CS") }, modifier = Modifier.fillMaxWidth()) {
+                    Text("شروع برداشت نقطه جدید")
+                }
+            }
+        }
+        Button(onClick = onRecorded, modifier = Modifier.fillMaxWidth()) { Text("نقاط ثبت‌شده") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("خروجی Excel (.xls)") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onLicense, modifier = Modifier.fillMaxWidth()) { Text(licenseLabel) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("تنظیمات") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onAbout, modifier = Modifier.fillMaxWidth()) {
+            Text("درباره نرم‌افزار و سازنده")
+        }
+    }
+}
+
+@Composable
+private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val workDate = remember { todayJalali() }
+    val sameWorkDay = prefs.getString("work_date", "") == workDate
+    var number by rememberSaveable {
+        mutableStateOf(prefs.getInt("next_wpt", 1).toString().padStart(3, '0'))
+    }
+    var date by rememberSaveable { mutableStateOf(workDate) }
+    var geologist by rememberSaveable {
+        mutableStateOf(if (sameWorkDay) prefs.getString("geologist", "") ?: "" else "")
+    }
+    var profile by rememberSaveable {
+        mutableStateOf(if (sameWorkDay) prefs.getString("profile_no", "") ?: "" else "")
+    }
+    var x by rememberSaveable { mutableStateOf("") }
+    var y by rememberSaveable { mutableStateOf("") }
+    var z by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Column(
+        Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("WP & CS", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                InputField("WPT_NO", number, { number = it }, numeric = true)
+                InputField("Date (شمسی)", date, { date = it })
+                InputField("Geologist", geologist, { geologist = it })
+                InputField("Profile_No", profile, { profile = it })
+                Spacer(Modifier.height(6.dp))
+                Text("مختصات UTM", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("X_UTM", x, { x = it }, numeric = true)
+                InputField("Y_UTM", y, { y = it }, numeric = true)
+                InputField("Z_UTM", z, { z = it }, numeric = true)
+                val gpsPermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { grants ->
+                    if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) {
+                        message = "در حال دریافت موقعیت GPS..."
+                        requestCurrentGpsLocation(context) { location, error ->
+                            if (location != null) {
+                                val utm = toWgs84Utm(location.latitude, location.longitude)
+                                x = String.format(Locale.US, "%.2f", utm.easting)
+                                y = String.format(Locale.US, "%.2f", utm.northing)
+                                z = String.format(Locale.US, "%.2f", location.altitude)
+                                val accuracyText = location.accuracy.toInt()
+                                message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${accuracyText} متر. Z ارتفاع GPS است."
+                            } else {
+                                message = error ?: "دریافت موقعیت GPS ناموفق بود."
+                            }
+                        }
+                    } else {
+                        message = "برای دریافت مختصات، مجوز موقعیت مکانی دقیق را فعال کنید."
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val fineGranted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (fineGranted) {
+                            message = "در حال دریافت موقعیت GPS..."
+                            requestCurrentGpsLocation(context) { location, error ->
+                                if (location != null) {
+                                    val utm = toWgs84Utm(location.latitude, location.longitude)
+                                    x = String.format(Locale.US, "%.2f", utm.easting)
+                                    y = String.format(Locale.US, "%.2f", utm.northing)
+                                    z = String.format(Locale.US, "%.2f", location.altitude)
+                                    message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر. Z ارتفاع GPS است."
+                                } else message = error ?: "دریافت موقعیت GPS ناموفق بود."
+                            }
+                        } else {
+                            gpsPermissionLauncher.launch(arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("دریافت مختصات GPS") }
+                if (message.isNotBlank()) {
+                    Text(message, color = MineralGreen, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        val pointNo = number.toIntOrNull()
+                        if (pointNo == null || pointNo < 1) {
+                            message = "شماره نقطه معتبر را وارد کنید."
+                        } else {
+                            val point = Waypoint(
+                                number.padStart(3, '0'), date.trim(), geologist.trim(),
+                                profile.trim(), x.trim(), y.trim(), z.trim()
+                            )
+                            onSaved(point)
+                            prefs.edit()
+                                .putString("work_date", workDate)
+                                .putString("geologist", geologist.trim())
+                                .putString("profile_no", profile.trim())
+                                .putInt("next_wpt", pointNo + 1)
+                                .apply()
+                            number = (pointNo + 1).toString().padStart(3, '0')
+                            x = ""; y = ""; z = ""
+                            message = "اطلاعات نقطه ${point.number} آماده است؛ برای ثبت نهایی از صفحه اصلی استفاده کنید."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("ثبت نقطه در پیش‌نویس") }
+            }
+        }
+        if (message.startsWith("نقطه")) {
+            Text(message, color = MineralGreen, modifier = Modifier.padding(vertical = 6.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun LithologyScreen(
+    points: List<Waypoint>,
+    records: List<LithologyRecord>,
+    onBack: () -> Unit,
+    onSaved: (LithologyRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var lithology by rememberSaveable { mutableStateOf("") }
+    var colour by rememberSaveable { mutableStateOf("") }
+    var colourModifier by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Lithology", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت سنگ‌شناسی و نوع تماس برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) {
+            Text("برای اتصال اطلاعات سنگ‌شناسی، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                Text("اطلاعات سنگ‌شناسی", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Lithology", lithology, { lithology = it })
+                InputField("Colour", colour, { colour = it })
+                InputField("Colour Modifier", colourModifier, { colourModifier = it })
+                InputField("Contact", contact, { contact = it })
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "ورود دستی فعال است. فهرست‌های مرجع USGS پس از بارگذاری مجدد فایل USGS.xlsx به پیشنهادهای انتخابی متصل می‌شوند.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        if (waypoint.isBlank() || points.lastOrNull()?.number != waypoint.padStart(3, '0')) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
+                        } else if (listOf(lithology, colour, colourModifier, contact).all { it.isBlank() }) {
+                            message = "حداقل یکی از فیلدهای سنگ‌شناسی را وارد کنید."
+                        } else {
+                            onSaved(LithologyRecord(waypoint.padStart(3, '0'), lithology.trim(), colour.trim(), colourModifier.trim(), contact.trim()))
+                            lithology = ""; colour = ""; colourModifier = ""; contact = ""
+                            message = "اطلاعات سنگ‌شناسی نقطه ${waypoint.padStart(3, '0')} ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        if (record.lithology.isNotBlank()) Text("Lithology: ${record.lithology}", color = LightText)
+                        if (record.colour.isNotBlank()) Text("Colour: ${record.colour}", color = LightText)
+                        if (record.colourModifier.isNotBlank()) Text("Colour Modifier: ${record.colourModifier}", color = LightText)
+                        if (record.contact.isNotBlank()) Text("Contact: ${record.contact}", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+@Composable
+private fun FaultScreen(
+    points: List<Waypoint>,
+    records: List<FaultRecord>,
+    onBack: () -> Unit,
+    onSaved: (FaultRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var typeFault by rememberSaveable { mutableStateOf("") }
+    var azimuth by rememberSaveable { mutableStateOf("") }
+    var dip by rememberSaveable { mutableStateOf("") }
+    var dipDirection by rememberSaveable { mutableStateOf("") }
+    var rake by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    fun angle(raw: String, min: Int, max: Int, width: Int): String? {
+        val n = raw.trim().toIntOrNull() ?: return null
+        if (n !in min..max) return null
+        return n.toString().padStart(width, '0')
+    }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Fault", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت مشخصات گسل برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) Text("برای ثبت اطلاعات گسل، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                InputField("Type_Fault", typeFault, { typeFault = it })
+                Text("جهت و شیب گسل", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Azim_Fault (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
+                InputField("Dip_Fault (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
+                ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", dipDirection)
+                InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
+                Text(
+                    "Type_Fault در نسخه نهایی فقط از انواع گسل موجود در Structure-Type پیشنهاد می‌شود؛ ورود دستی فعلاً فعال است.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
+                        val az = angle(azimuth, 0, 360, 3)
+                        val dp = angle(dip, 0, 90, 2)
+                        val dd = angle(dipDirection, 0, 360, 3)
+                        val rk = rake.trim().toIntOrNull()
+                        if (normalized == null || points.lastOrNull()?.number != normalized) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
+                        } else if (typeFault.isBlank()) {
+                            message = "نوع گسل را وارد کنید."
+                        } else if (az == null || dp == null || dd == null) {
+                            message = "Azim_Fault و Dddirection_Fault باید 000 تا 360 و Dip_Fault باید 00 تا 90 درجه باشد."
+                        } else if (rk == null || rk !in -90..90) {
+                            message = "Rake باید عدد صحیحی بین 90- تا 90+ درجه باشد."
+                        } else {
+                            onSaved(FaultRecord(normalized, typeFault.trim(), az, dp, dd, rk.toString()))
+                            typeFault = ""; azimuth = ""; dip = ""; dipDirection = ""; rake = ""
+                            message = "اطلاعات گسل نقطه $normalized ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text("Type_Fault: ${record.typeFault}", color = LightText)
+                        Text("Azim_Fault: ${record.azimuth}  |  Dip_Fault: ${record.dip}", color = LightText)
+                        Text("Dddirection_Fault: ${record.dipDirection}  |  Rake: ${record.rake}", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StructuralScreen(
+    points: List<Waypoint>,
+    records: List<StructuralRecord>,
+    onBack: () -> Unit,
+    onSaved: (StructuralRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var structure by rememberSaveable { mutableStateOf("") }
+    var azimuth by rememberSaveable { mutableStateOf("") }
+    var dip by rememberSaveable { mutableStateOf("") }
+    var dipDirection by rememberSaveable { mutableStateOf("") }
+    var length by rememberSaveable { mutableStateOf("") }
+    var thickness by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    fun angle(raw: String, min: Int, max: Int, width: Int): String? {
+        val n = raw.trim().toIntOrNull() ?: return null
+        if (n !in min..max) return null
+        return n.toString().padStart(width, '0')
+    }
+    fun decimal(raw: String): Boolean =
+        raw.isBlank() || raw.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0.0 } == true
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Structural", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت ساختارهای زمین‌شناسی برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) Text("برای ثبت ساختار، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                InputField("Structure", structure, { structure = it })
+                Text("جهت و شیب", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Azimuth (000–360)", azimuth, { azimuth = it.filter { ch -> ch.isDigit() }.take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
+                InputField("Dip (00–90)", dip, { dip = it.filter { ch -> ch.isDigit() }.take(2) }, numeric = true)
+                ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
+                Text("ابعاد (متر)", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Length", length, { length = it }, numeric = true)
+                InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                Text(
+                    "Structure از فهرست ترکیبی Structure-Type و Min Occurrence تکمیل خواهد شد؛ ورود دستی فعلاً فعال است.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
+                        val az = angle(azimuth, 0, 360, 3)
+                        val dp = angle(dip, 0, 90, 2)
+                        val dd = angle(dipDirection, 0, 360, 3)
+                        if (normalized == null || points.lastOrNull()?.number != normalized) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
+                        } else if (structure.isBlank()) {
+                            message = "نوع ساختار را وارد کنید."
+                        } else if (az == null || dp == null || dd == null) {
+                            message = "Azimuth و DDirection باید 000 تا 360 و Dip باید 00 تا 90 درجه باشد."
+                        } else if (!decimal(length) || !decimal(thickness)) {
+                            message = "Length و Thickness باید عدد غیرمنفی برحسب متر باشند."
+                        } else {
+                            onSaved(StructuralRecord(
+                                normalized, structure.trim(), az, dp, dd,
+                                length.trim().replace(',', '.'), thickness.trim().replace(',', '.')
+                            ))
+                            structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
+                            message = "اطلاعات ساختاری نقطه $normalized ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text("Structure: ${record.structure}", color = LightText)
+                        Text("Azimuth: ${record.azimuth}  |  Dip: ${record.dip}  |  DDirection: ${record.dipDirection}", color = LightText)
+                        if (record.length.isNotBlank()) Text("Length: ${record.length} m", color = LightText)
+                        if (record.thickness.isNotBlank()) Text("Thickness: ${record.thickness} m", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MinAltScreen(
+    points: List<Waypoint>,
+    records: List<MinAltRecord>,
+    onBack: () -> Unit,
+    onSaved: (MinAltRecord) -> Unit
+) {
+    var waypoint by rememberSaveable { mutableStateOf(points.lastOrNull()?.number ?: "") }
+    var mineralization by rememberSaveable { mutableStateOf("") }
+    var altWeak by rememberSaveable { mutableStateOf("") }
+    var altModerate by rememberSaveable { mutableStateOf("") }
+    var altStrong by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MIN & ALT", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("ثبت کانی‌سازی و دگرسانی برای نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        if (points.isEmpty()) {
+            Text("برای اتصال اطلاعات، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = MineralGreen)
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                InputField("WPT_NO", waypoint, { waypoint = it }, numeric = true)
+                Text("کانی‌سازی", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Mineralization", mineralization, { mineralization = it })
+                Spacer(Modifier.height(4.dp))
+                Text("دگرسانی", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                InputField("Alt_Weak", altWeak, { altWeak = it })
+                InputField("Alt_Modrate", altModerate, { altModerate = it })
+                InputField("Alt_Strong", altStrong, { altStrong = it })
+                Text(
+                    "ورود دستی فعال است؛ پیشنهادهای خودکار نام کامل و مخفف پس از اتصال فایل مرجع USGS.xlsx فعال می‌شوند.",
+                    color = Color.LightGray, fontSize = 11.sp
+                )
+                Button(
+                    onClick = {
+                        val normalized = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0')
+                        if (normalized == null || points.lastOrNull()?.number != normalized) {
+                            message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
+                        } else if (listOf(mineralization, altWeak, altModerate, altStrong).all { it.isBlank() }) {
+                            message = "حداقل یکی از فیلدهای کانی‌سازی یا دگرسانی را وارد کنید."
+                        } else {
+                            onSaved(MinAltRecord(
+                                normalized, mineralization.trim(), altWeak.trim(),
+                                altModerate.trim(), altStrong.trim()
+                            ))
+                            mineralization = ""; altWeak = ""; altModerate = ""; altStrong = ""
+                            message = "اطلاعات MIN & ALT نقطه $normalized ذخیره شد."
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = points.isNotEmpty()
+                ) { Text("افزودن رکورد به پیش‌نویس نقطه") }
+                if (message.isNotBlank()) Text(message, color = MineralGreen, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("سوابق ثبت‌شده", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+            }
+            items(records.asReversed()) { record ->
+                Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        if (record.mineralization.isNotBlank()) Text("Mineralization: ${record.mineralization}", color = LightText)
+                        if (record.altWeak.isNotBlank()) Text("Alt_Weak: ${record.altWeak}", color = LightText)
+                        if (record.altModerate.isNotBlank()) Text("Alt_Modrate: ${record.altModerate}", color = LightText)
+                        if (record.altStrong.isNotBlank()) Text("Alt_Strong: ${record.altStrong}", color = LightText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AccordionSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(13.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, color = MineralGreen, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(
+                    text = if (expanded) "⌃" else "⌄",
+                    color = MineralGreen,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+                content()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnifiedPointEntryScreen(
+    points: List<Waypoint>,
+    previousSampleIds: List<String>,
+    initialRecord: FieldPointEntity?,
+    onBack: () -> Unit,
+    onSave: suspend (FieldPointEntity) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val today = remember { todayJalali() }
+    val suggestedNo = remember(points) {
+        val savedNext = points.maxOfOrNull { it.number.toIntOrNull() ?: 0 }?.plus(1) ?: 1
+        maxOf(savedNext, prefs.getInt("next_wpt", 1)).toString().padStart(3, '0')
+    }
+
+    var wptNo by rememberSaveable { mutableStateOf(suggestedNo) }
+    var date by rememberSaveable { mutableStateOf(today) }
+    var geologist by rememberSaveable { mutableStateOf(prefs.getString("geologist", "") ?: "") }
+    var profileNo by rememberSaveable { mutableStateOf(prefs.getString("profile_no", "") ?: "") }
+    var xUtm by rememberSaveable { mutableStateOf("") }
+    var yUtm by rememberSaveable { mutableStateOf("") }
+    var zUtm by rememberSaveable { mutableStateOf("") }
+
+    var lithology by rememberSaveable { mutableStateOf("") }
+    var colour by rememberSaveable { mutableStateOf("") }
+    var colourModifier by rememberSaveable { mutableStateOf("") }
+    var contact by rememberSaveable { mutableStateOf("") }
+
+    var alteration by rememberSaveable { mutableStateOf("") }
+    var weak by rememberSaveable { mutableStateOf("") }
+    var moderate by rememberSaveable { mutableStateOf("") }
+    var strong by rememberSaveable { mutableStateOf("") }
+    var mineral by rememberSaveable { mutableStateOf("") }
+    var indexMine by rememberSaveable { mutableStateOf("") }
+
+    var structure by rememberSaveable { mutableStateOf("") }
+    var azimuth by rememberSaveable { mutableStateOf("") }
+    var dip by rememberSaveable { mutableStateOf("") }
+    var dipDirection by rememberSaveable { mutableStateOf("") }
+    var length by rememberSaveable { mutableStateOf("") }
+    var thickness by rememberSaveable { mutableStateOf("") }
+
+    var typeFault by rememberSaveable { mutableStateOf("") }
+    var faultAzimuth by rememberSaveable { mutableStateOf("") }
+    var faultDip by rememberSaveable { mutableStateOf("") }
+    var faultDipDirection by rememberSaveable { mutableStateOf("") }
+    var rake by rememberSaveable { mutableStateOf("") }
+
+    var anlz by rememberSaveable { mutableStateOf("") }
+    var anlzTyp by rememberSaveable { mutableStateOf("") }
+    var propBhTr by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var propertyExpanded by remember { mutableStateOf(false) }
+    var expandedSection by rememberSaveable { mutableIntStateOf(1) }
+
+    LaunchedEffect(initialRecord) {
+        initialRecord?.let { r ->
+            wptNo = r.wptNo; date = r.date; geologist = r.geologist; profileNo = r.profileNo
+            xUtm = r.xUtm; yUtm = r.yUtm; zUtm = r.zUtm
+            lithology = r.lithology; colour = r.colour; colourModifier = r.colourModifier; contact = r.contact
+            alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
+            indexMine = r.indexMine
+            structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = derivedDipDirection(r.azimuth)
+            length = r.length; thickness = r.thickness
+            typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
+            faultDipDirection = derivedDipDirection(r.faultAzimuth); rake = r.rake
+            anlz = r.anlz; anlzTyp = r.anlzTyp; propBhTr = r.propBhTr; description = r.description
+        }
+    }
+    val isEditing = initialRecord != null
+
+    fun normalizeAngle(raw: String, min: Int, max: Int, width: Int): String? {
+        if (raw.isBlank()) return ""
+        val value = raw.trim().toIntOrNull() ?: return null
+        if (value !in min..max) return null
+        return value.toString().padStart(width, '0')
+    }
+
+    fun fillGps() {
+        val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            message = "برای دریافت مختصات، مجوز موقعیت مکانی دقیق را فعال کنید."
+            return
+        }
+        message = "در حال دریافت مختصات GPS..."
+        requestCurrentGpsLocation(context) { location, error ->
+            if (location != null) {
+                val utm = toWgs84Utm(location.latitude, location.longitude)
+                xUtm = String.format(Locale.US, "%.2f", utm.easting)
+                yUtm = String.format(Locale.US, "%.2f", utm.northing)
+                zUtm = String.format(Locale.US, "%.2f", location.altitude)
+                message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر."
+            } else message = error ?: "دریافت موقعیت GPS ناموفق بود."
+        }
+    }
+
+    val gpsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) fillGps()
+        else message = "مجوز موقعیت مکانی صادر نشد."
+    }
+
+    fun resetForNextPoint() {
+        val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
+        wptNo = next
+        date = todayJalali()
+        xUtm = ""; yUtm = ""; zUtm = ""
+        lithology = ""; colour = ""; colourModifier = ""; contact = ""
+        alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""; indexMine = ""
+        structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
+        typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
+        anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
+    }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("ثبت اطلاعات نقطه", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
+                        InputField("Date (شمسی)", date, { date = it })
+                        InputField("Geologist", geologist, { geologist = it })
+                        InputField("Profile_No", profileNo, { profileNo = it })
+                        Text("مختصات UTM", color = MineralGreen, fontWeight = FontWeight.SemiBold)
+                        InputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
+                        InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
+                        InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
+                        OutlinedButton(
+                            onClick = {
+                                val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                if (granted) fillGps() else gpsPermissionLauncher.launch(arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ))
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("دریافت مختصات GPS") }
+                    }
+                }
+            }
+            item {
+                AccordionSection(title = "2. Lithology | سنگ‌شناسی", expanded = expandedSection == 2, onToggle = { expandedSection = if (expandedSection == 2) 0 else 2 }) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
+                        ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
+                        ReferenceDropdown("Colour Modifier", colourModifier, { colourModifier = it }, FieldixReferenceData.get("colorModifier"))
+                        InputField("Contact", contact, { contact = it })
+                    }
+                }
+            }
+            item {
+                AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
+                        ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
+                        ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
+                        ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
+                    }
+                }
+            }
+            item {
+                AccordionSection(title = "4. Structural | اطلاعات ساختاری", expanded = expandedSection == 4, onToggle = { expandedSection = if (expandedSection == 4) 0 else 4 }) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
+                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
+                        InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                        ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
+                        InputField("Length", length, { length = it }, numeric = true)
+                        InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                    }
+                }
+            }
+            item {
+                AccordionSection(title = "5. Fault | اطلاعات گسل", expanded = expandedSection == 5, onToggle = { expandedSection = if (expandedSection == 5) 0 else 5 }) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
+                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
+                        InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                        ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", faultDipDirection)
+                        InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
+                    }
+                }
+            }
+            item {
+                AccordionSection(title = "6. SMP & DESC | نمونه و توضیحات", expanded = expandedSection == 6, onToggle = { expandedSection = if (expandedSection == 6) 0 else 6 }) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        InputField("Sample ID", anlz, { anlz = it })
+                        if (!isEditing && previousSampleIds.isNotEmpty()) {
+                            Text("آخرین Sample ID ثبت‌شده", color = SecondaryText, fontSize = 11.sp)
+                            previousSampleIds.forEach { sampleSuggestion ->
+                                TextButton(onClick = { anlz = sampleSuggestion }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                    Text(sampleSuggestion, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        InputField("Anlz_Typ", anlzTyp, { anlzTyp = it })
+                        ExposedDropdownMenuBox(
+                            expanded = propertyExpanded,
+                            onExpandedChange = { propertyExpanded = !propertyExpanded }
+                        ) {
+                            OutlinedTextField(
+                                value = propBhTr,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Prop_BH/TR") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propertyExpanded) },
+                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
+                                listOf("", "BH", "TR").forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.ifBlank { "بدون مقدار" }) },
+                                        onClick = { propBhTr = option; propertyExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = wptNo,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Pic_Num (هماهنگ با WPT_NO)") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it },
+                            label = { Text("Describe") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            maxLines = 6
+                        )
+                    }
+                }
+            }
+        }
+
+        if (message.isNotBlank()) {
+            Text(message, color = MineralGreen, fontSize = 12.sp, modifier = Modifier.padding(vertical = 5.dp))
+        }
+        Button(
+            onClick = {
+                val az = normalizeAngle(azimuth, 0, 360, 3)
+                val dp = normalizeAngle(dip, 0, 90, 2)
+                val dd = normalizeAngle(dipDirection, 0, 360, 3)
+                val faz = normalizeAngle(faultAzimuth, 0, 360, 3)
+                val fdp = normalizeAngle(faultDip, 0, 90, 2)
+                val fdd = normalizeAngle(faultDipDirection, 0, 360, 3)
+                val rk = if (rake.isBlank()) "" else rake.toIntOrNull()?.takeIf { it in -90..90 }?.toString()
+                val lenOk = length.isBlank() || length.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
+                val thickOk = thickness.isBlank() || thickness.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
+
+                when {
+                    az == null || dp == null || dd == null || faz == null || fdp == null || fdd == null ->
+                        message = "زاویه‌ها خارج از محدوده مجاز هستند."
+                    rake.isNotBlank() && rk == null ->
+                        message = "Rake باید عددی بین 90- تا 90+ باشد."
+                    !lenOk || !thickOk ->
+                        message = "Length و Thickness باید عدد غیرمنفی باشند."
+                    else -> {
+                        val record = FieldPointEntity(
+                            wptNo = wptNo,
+                            date = date.trim(),
+                            geologist = geologist.trim(),
+                            profileNo = profileNo.trim(),
+                            xUtm = xUtm.trim(),
+                            yUtm = yUtm.trim(),
+                            zUtm = zUtm.trim(),
+                            lithology = lithology.trim(),
+                            colour = colour.trim(),
+                            colourModifier = colourModifier.trim(),
+                            contact = contact.trim(),
+                            alteration = alteration.trim(),
+                            weak = weak.trim(),
+                            indexMine = indexMine.trim(),
+                            moderate = moderate.trim(),
+                            strong = strong.trim(),
+                            mineral = mineral.trim(),
+                            structure = structure.trim(),
+                            azimuth = az ?: "",
+                            dip = dp ?: "",
+                            dipDirection = dd ?: "",
+                            length = length.trim().replace(',', '.'),
+                            thickness = thickness.trim().replace(',', '.'),
+                            typeFault = typeFault.trim(),
+                            faultAzimuth = faz ?: "",
+                            faultDip = fdp ?: "",
+                            faultDipDirection = fdd ?: "",
+                            rake = rk ?: "",
+                            anlz = anlz.trim(),
+                            anlzTyp = anlzTyp.trim(),
+                            id = initialRecord?.id ?: 0,
+                            fid = initialRecord?.fid.orEmpty(),
+                            propBhTr = propBhTr,
+                            picNum = wptNo,
+                            description = description.trim()
+                        )
+                        scope.launch {
+                            saving = true
+                            try {
+                                onSave(record)
+                                if (isEditing) {
+                                    message = "اطلاعات نقطه $wptNo با موفقیت ویرایش شد."
+                                    onBack()
+                                } else {
+                                    prefs.edit().putString("work_date", date.trim())
+                                        .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
+                                        .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1).apply()
+                                    message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
+                                    resetForNextPoint()
+                                }
+                            } catch (error: Exception) {
+                                message = "ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    }
+                }
+            },
+            enabled = !saving,
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+        ) {
+            Text(if (saving) "در حال ذخیره..." else if (isEditing) "ذخیره تغییرات نقطه" else "ذخیره نهایی نقطه و شروع نقطه بعدی")
+        }
+    }
+}
+
+private fun derivedDipDirection(rawAzimuth: String): String {
+    val value = rawAzimuth.trim().toIntOrNull() ?: return ""
+    if (value !in 0..360) return ""
+    return ((value + 90) % 360).toString().padStart(3, '0')
+}
+
+@Composable
+private fun ReadOnlyInputField(label: String, value: String) {
+    OutlinedTextField(
+        value = value, onValueChange = {}, readOnly = true,
+        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+        singleLine = true,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReferenceDropdown(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    options: List<ReferenceOption>
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var manualEntry by rememberSaveable(label) { mutableStateOf(false) }
+
+    // Two leading spaces switch this field from reference search to unrestricted manual entry.
+    val query = value.trim()
+    val suggestions = remember(options, query) {
+        if (query.isBlank()) options.take(40)
+        else options.filter {
+            it.name.contains(query, ignoreCase = true) ||
+                it.abbreviation.contains(query, ignoreCase = true)
+        }.sortedBy {
+            if (it.name.startsWith(query, ignoreCase = true) ||
+                it.abbreviation.startsWith(query, ignoreCase = true)) 0 else 1
+        }.take(60)
+    }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded && !manualEntry,
+        onExpandedChange = { if (!manualEntry) expanded = it }
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { input ->
+                if (!manualEntry && input.startsWith("  ")) {
+                    manualEntry = true
+                    expanded = false
+                    onValueChange(input.drop(2))
+                } else {
+                    onValueChange(input)
+                    expanded = !manualEntry
+                    if (manualEntry && input.isEmpty()) {
+                        manualEntry = false
+                    }
+                }
+            },
+            label = { Text(label) },
+            trailingIcon = {
+                if (!manualEntry) {
+                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                }
+            },
+            singleLine = true,
+            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MineralGreen,
+                focusedLabelColor = MineralGreen,
+                cursorColor = MineralGreen
+            )
+        )
+        if (!manualEntry) {
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("بدون مقدار") },
+                    onClick = { onValueChange(""); expanded = false }
+                )
+                suggestions.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text("${option.abbreviation} — ${option.name}") },
+                        onClick = { onValueChange(option.abbreviation); expanded = false }
+                    )
+                }
+                if (suggestions.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("موردی با این عبارت پیدا نشد") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckValue(label: String, value: String, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = value.isNotBlank(), onCheckedChange = onCheckedChange)
+        Text(label, color = LightText, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun InputField(
+    label: String, value: String, onValueChange: (String) -> Unit, numeric: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
+        ),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MineralGreen,
+            focusedLabelColor = MineralGreen,
+            cursorColor = MineralGreen
+        )
+    )
+}
+
+@Composable
+private fun RecordedPointsScreen(
+    points: List<Waypoint>,
+    onBack: () -> Unit,
+    onPointClick: (String) -> Unit,
+    onEditPoint: (String) -> Unit
+) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val filteredPoints = remember(points, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isBlank()) points
+        else points.filter { point ->
+            point.number.contains(query, ignoreCase = true) ||
+                point.profile.contains(query, ignoreCase = true)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Navy).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("نقاط ثبت‌شده", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("جست‌وجو بر اساس WPT_NO یا Profile_No") },
+            placeholder = { Text("شماره نقطه یا پروفیل را وارد کنید") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            trailingIcon = {
+                if (searchQuery.isNotBlank()) {
+                    TextButton(onClick = { searchQuery = "" }) { Text("پاک‌کردن") }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MineralGreen,
+                focusedLabelColor = MineralGreen,
+                cursorColor = MineralGreen
+            )
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("نمایش ${filteredPoints.size} از ${points.size} نقطه", color = Color.LightGray, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+
+        when {
+            points.isEmpty() -> Text("هنوز نقطه‌ای ثبت نشده است.", color = LightText)
+            filteredPoints.isEmpty() -> Text("موردی با این شماره نقطه یا پروفیل پیدا نشد.", color = LightText)
+            else -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filteredPoints, key = { it.number }) { point ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onPointClick(point.number) },
+                            colors = CardDefaults.cardColors(containerColor = CardSurface),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("نقطه ${point.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { onEditPoint(point.number) }) { Text("ویرایش") }
+                                    Text("مشاهده جزئیات  ›", color = MineralGreen, fontSize = 12.sp)
+                                }
+                                Text("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", color = LightText)
+                                Text("زمین‌شناس: ${point.geologist}", color = Color.LightGray)
+                                Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = Color.LightGray)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnifiedPointDetailsScreen(
+    record: FieldPointEntity,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDeletePoint: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("جزئیات نقطه ${record.wptNo}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("پروفیل ${record.profileNo}", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("ویرایش اطلاعات نقطه") }
+        ConfirmDeleteButton(
+            text = "حذف کامل نقطه",
+            title = "حذف نقطه ${record.wptNo}؟",
+            message = "تمام اطلاعات این نقطه در همان ردیف یکپارچه حذف خواهد شد.",
+            onConfirm = onDeletePoint
+        )
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                DetailSection("1. WP & CS", 1) {
+                    DetailLine("WPT_NO", record.wptNo)
+                    DetailLine("Date", record.date)
+                    DetailLine("Geologist", record.geologist)
+                    DetailLine("Profile_No", record.profileNo)
+                    DetailLine("X_UTM", record.xUtm)
+                    DetailLine("Y_UTM", record.yUtm)
+                    DetailLine("Z_UTM", record.zUtm)
+                }
+            }
+            item {
+                DetailSection("2. Lithology", if (listOf(record.lithology, record.colour, record.colourModifier, record.contact).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Lithology", record.lithology)
+                    DetailLine("Colour", record.colour)
+                    DetailLine("Colour Modifier", record.colourModifier)
+                    DetailLine("Contact", record.contact)
+                }
+            }
+            item {
+                DetailSection("3. MIN & ALT", if (listOf(record.mineral, record.weak, record.moderate, record.strong).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Mineral", record.mineral)
+                    DetailLine("Alt_Weak", record.weak)
+                    DetailLine("Alt_Modrate", record.moderate)
+                    DetailLine("Alt_Strong", record.strong)
+                }
+            }
+            item {
+                DetailSection("4. Structural", if (listOf(record.structure, record.azimuth, record.dip, record.dipDirection, record.length, record.thickness).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Structure", record.structure)
+                    DetailLine("Azimuth", record.azimuth)
+                    DetailLine("Dip", record.dip)
+                    DetailLine("DDirection", record.dipDirection)
+                    DetailLine("Length", record.length)
+                    DetailLine("Thickness", record.thickness)
+                }
+            }
+            item {
+                DetailSection("5. Fault", if (listOf(record.typeFault, record.faultAzimuth, record.faultDip, record.faultDipDirection, record.rake).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Type_Fault", record.typeFault)
+                    DetailLine("Azim_Fault", record.faultAzimuth)
+                    DetailLine("Dip_Fault", record.faultDip)
+                    DetailLine("Dddirection_Fault", record.faultDipDirection)
+                    DetailLine("Rake", record.rake)
+                }
+            }
+            item {
+                DetailSection("6. SMP & DESC", if (listOf(record.anlz, record.anlzTyp, record.propBhTr, record.picNum, record.description).any { it.isNotBlank() }) 1 else 0) {
+                    DetailLine("Sample ID", record.anlz)
+                    DetailLine("Anlz_Typ", record.anlzTyp)
+                    DetailLine("Prop_BH/TR", record.propBhTr)
+                    DetailLine("Pic_Num", record.picNum)
+                    DetailLine("Describe", record.description)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PointDetailsScreen(
+    point: Waypoint,
+    lithology: List<LithologyEntity>,
+    minAlt: List<MinAltEntity>,
+    structural: List<StructuralEntity>,
+    faults: List<FaultEntity>,
+    samples: List<SampleDescEntity>,
+    onBack: () -> Unit,
+    onDeletePoint: () -> Unit,
+    onDeleteLithology: (Long) -> Unit,
+    onDeleteMinAlt: (Long) -> Unit,
+    onDeleteStructural: (Long) -> Unit,
+    onDeleteFault: (Long) -> Unit,
+    onDeleteSample: (Long) -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("جزئیات نقطه ${point.number}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("پروفیل ${point.profile}", color = Color.LightGray, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        ConfirmDeleteButton(
+            text = "حذف کامل نقطه",
+            title = "حذف نقطه ${point.number}؟",
+            message = "با حذف این نقطه، تمام اطلاعات وابسته در پنج شیت دیگر نیز به‌صورت دائمی حذف می‌شوند.",
+            onConfirm = onDeletePoint
+        )
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                DetailSection("1. WP & CS", 1) {
+                    DetailLine("WPT_NO", point.number)
+                    DetailLine("Date", point.date)
+                    DetailLine("Geologist", point.geologist)
+                    DetailLine("Profile_No", point.profile)
+                    DetailLine("X_UTM", point.x)
+                    DetailLine("Y_UTM", point.y)
+                    DetailLine("Z_UTM", point.z)
+                }
+            }
+            item {
+                DetailSection("2. Lithology", lithology.size) {
+                    lithology.forEach { row ->
+                        DetailLine("Lithology", row.lithology)
+                        DetailLine("Colour", row.colour)
+                        DetailLine("Colour Modifier", row.colourModifier)
+                        DetailLine("Contact", row.contact)
+                        ConfirmDeleteButton("حذف رکورد سنگ‌شناسی", "حذف رکورد؟", "فقط همین رکورد سنگ‌شناسی حذف می‌شود.", { onDeleteLithology(row.id) })
+                        HorizontalDivider(color = Color(0xFFD5E0E5))
+                    }
+                }
+            }
+            item {
+                DetailSection("3. MIN & ALT", minAlt.size) {
+                    minAlt.forEach { row ->
+                        DetailLine("Mineral", row.mineralization)
+                        DetailLine("Alt_Weak", row.altWeak)
+                        DetailLine("Alt_Modrate", row.altModerate)
+                        DetailLine("Alt_Strong", row.altStrong)
+                        ConfirmDeleteButton("حذف رکورد MIN & ALT", "حذف رکورد؟", "فقط همین رکورد کانی‌سازی و دگرسانی حذف می‌شود.", { onDeleteMinAlt(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
+                    }
+                }
+            }
+            item {
+                DetailSection("4. Structural", structural.size) {
+                    structural.forEach { row ->
+                        DetailLine("Structure", row.structure)
+                        DetailLine("Azimuth", row.azimuth)
+                        DetailLine("Dip", row.dip)
+                        DetailLine("DDirection", row.dipDirection)
+                        DetailLine("Length (m)", row.length)
+                        DetailLine("Thickness (m)", row.thickness)
+                        ConfirmDeleteButton("حذف رکورد Structural", "حذف رکورد؟", "فقط همین رکورد ساختاری حذف می‌شود.", { onDeleteStructural(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
+                    }
+                }
+            }
+            item {
+                DetailSection("5. Fault", faults.size) {
+                    faults.forEach { row ->
+                        DetailLine("Type_Fault", row.typeFault)
+                        DetailLine("Azim_Fault", row.azimuth)
+                        DetailLine("Dip_Fault", row.dip)
+                        DetailLine("Dddirection_Fault", row.dipDirection)
+                        DetailLine("Rake", row.rake)
+                        ConfirmDeleteButton("حذف رکورد Fault", "حذف رکورد؟", "فقط همین رکورد گسل حذف می‌شود.", { onDeleteFault(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
+                    }
+                }
+            }
+            item {
+                DetailSection("6. SMP & DESC", samples.size) {
+                    samples.forEach { row ->
+                        DetailLine("Sample ID", row.sampleId)
+                        DetailLine("Anlz_Typ", row.analysisType)
+                        DetailLine("Prop_BH/TR", row.property)
+                        DetailLine("Pic_Num", row.picNum)
+                        DetailLine("Describe", row.description)
+                        ConfirmDeleteButton("حذف رکورد نمونه", "حذف رکورد نمونه؟", "فقط همین رکورد نمونه و توضیحات آن حذف می‌شود.", { onDeleteSample(row.id) })
+                        HorizontalDivider(color = Color.DarkGray)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDeleteButton(
+    text: String,
+    title: String,
+    message: String,
+    onConfirm: () -> Unit
+) {
+    var showDialog by remember { mutableStateOf(false) }
+    TextButton(onClick = { showDialog = true }) {
+        Text(text, color = Color(0xFFFF8A80), fontSize = 12.sp)
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDialog = false
+                    onConfirm()
+                }) { Text("حذف", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) { Text("انصراف") }
+            },
+            containerColor = CardSurface,
+            titleContentColor = LightText,
+            textContentColor = LightText
+        )
+    }
+}
+
+@Composable
+private fun DetailSection(title: String, count: Int, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = MineralGreen, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("$count رکورد", color = Color.LightGray, fontSize = 11.sp)
+            }
+            if (count == 0) {
+                Text("برای این نقطه اطلاعاتی ثبت نشده است.", color = Color.Gray, fontSize = 12.sp)
+            } else {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    if (value.isNotBlank()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            Text(label, color = Color.LightGray, fontSize = 10.sp)
+            Text(value, color = LightText, fontSize = 13.sp)
+        }
+    }
+}
+
+private data class UtmCoordinate(
+    val easting: Double, val northing: Double, val zone: Int, val hemisphere: String
+)
+
+private fun requestCurrentGpsLocation(
+    context: Context,
+    onResult: (Location?, String?) -> Unit
+) {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    try {
+        if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            onResult(null, "GPS گوشی خاموش است؛ ابتدا موقعیت مکانی را روشن کنید.")
+            return
+        }
+        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            onResult(null, "مجوز موقعیت مکانی دقیق صادر نشده است.")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            manager.getCurrentLocation(
+                LocationManager.GPS_PROVIDER,
+                CancellationSignal(),
+                context.mainExecutor
+            ) { location ->
+                if (location == null) onResult(null, "موقعیت GPS دریافت نشد؛ در فضای باز دوباره تلاش کنید.")
+                else onResult(location, null)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            manager.requestSingleUpdate(
+                LocationManager.GPS_PROVIDER,
+                object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        onResult(location, null)
+                    }
+                    @Deprecated("Deprecated by Android")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+                    override fun onProviderEnabled(provider: String) = Unit
+                    override fun onProviderDisabled(provider: String) {
+                        onResult(null, "GPS گوشی خاموش شد.")
+                    }
+                },
+                Looper.getMainLooper()
+            )
+        }
+    } catch (security: SecurityException) {
+        onResult(null, "دسترسی به GPS مجاز نیست؛ مجوز موقعیت مکانی را بررسی کنید.")
+    } catch (error: Exception) {
+        onResult(null, "خطا در دریافت GPS: ${error.localizedMessage ?: "نامشخص"}")
+    }
+}
+
+private fun toWgs84Utm(latitude: Double, longitude: Double): UtmCoordinate {
+    val a = 6378137.0
+    val eccSquared = 0.0066943799901413165
+    val k0 = 0.9996
+    val latRad = Math.toRadians(latitude)
+    val lonRad = Math.toRadians(longitude)
+
+    var zone = ((longitude + 180.0) / 6.0).toInt() + 1
+    if (latitude in 56.0..64.0 && longitude in 3.0..12.0) zone = 32
+    if (latitude in 72.0..84.0) {
+        zone = when {
+            longitude in 0.0..9.0 -> 31
+            longitude in 9.0..21.0 -> 33
+            longitude in 21.0..33.0 -> 35
+            longitude in 33.0..42.0 -> 37
+            else -> zone
+        }
+    }
+    zone = zone.coerceIn(1, 60)
+
+    val lonOrigin = (zone - 1) * 6 - 180 + 3
+    val lonOriginRad = Math.toRadians(lonOrigin.toDouble())
+    val eccPrimeSquared = eccSquared / (1.0 - eccSquared)
+    val n = a / kotlin.math.sqrt(1.0 - eccSquared * kotlin.math.sin(latRad).let { it * it })
+    val t = kotlin.math.tan(latRad).let { it * it }
+    val c = eccPrimeSquared * kotlin.math.cos(latRad).let { it * it }
+    val aa = kotlin.math.cos(latRad) * (lonRad - lonOriginRad)
+
+    val m = a * (
+        (1 - eccSquared / 4 - 3 * eccSquared * eccSquared / 64 - 5 * eccSquared * eccSquared * eccSquared / 256) * latRad
+        - (3 * eccSquared / 8 + 3 * eccSquared * eccSquared / 32 + 45 * eccSquared * eccSquared * eccSquared / 1024) * kotlin.math.sin(2 * latRad)
+        + (15 * eccSquared * eccSquared / 256 + 45 * eccSquared * eccSquared * eccSquared / 1024) * kotlin.math.sin(4 * latRad)
+        - (35 * eccSquared * eccSquared * eccSquared / 3072) * kotlin.math.sin(6 * latRad)
+    )
+
+    var easting = k0 * n * (
+        aa + (1 - t + c) * aa * aa * aa / 6 +
+        (5 - 18 * t + t * t + 72 * c - 58 * eccPrimeSquared) * aa * aa * aa * aa * aa / 120
+    ) + 500000.0
+
+    var northing = k0 * (
+        m + n * kotlin.math.tan(latRad) * (
+            aa * aa / 2 +
+            (5 - t + 9 * c + 4 * c * c) * aa * aa * aa * aa / 24 +
+            (61 - 58 * t + t * t + 600 * c - 330 * eccPrimeSquared) * aa * aa * aa * aa * aa * aa / 720
+        )
+    )
+    val hemisphere = if (latitude >= 0) "N" else "S"
+    if (latitude < 0) northing += 10000000.0
+    easting = easting.coerceAtLeast(0.0)
+    return UtmCoordinate(easting, northing, zone, hemisphere)
+}
+
+private fun todayJalali(): String {
+    val c = Calendar.getInstance()
+    val gy = c.get(Calendar.YEAR)
+    val gm = c.get(Calendar.MONTH) + 1
+    val gd = c.get(Calendar.DAY_OF_MONTH)
+    val gDays = intArrayOf(0,31, if (isLeap(gy)) 29 else 28,31,30,31,30,31,31,30,31,30,31)
+    var gy2 = gy - 1600
+    var gm2 = gm - 1
+    val gd2 = gd - 1
+    var gDayNo = 365 * gy2 + (gy2 + 3) / 4 - (gy2 + 99) / 100 + (gy2 + 399) / 400
+    for (i in 0 until gm2) gDayNo += gDays[i + 1]
+    gDayNo += gd2
+    var jDayNo = gDayNo - 79
+    val jNp = jDayNo / 12053
+    jDayNo %= 12053
+    var jy = 979 + 33 * jNp + 4 * (jDayNo / 1461)
+    jDayNo %= 1461
+    if (jDayNo >= 366) {
+        jy += (jDayNo - 1) / 365
+        jDayNo = (jDayNo - 1) % 365
+    }
+    val jm: Int
+    val jd: Int
+    if (jDayNo < 186) {
+        jm = 1 + jDayNo / 31
+        jd = 1 + jDayNo % 31
+    } else {
+        jm = 7 + (jDayNo - 186) / 30
+        jd = 1 + (jDayNo - 186) % 30
+    }
+    return "$jy/${jm.toString().padStart(2, '0')}/${jd.toString().padStart(2, '0')}"
+}
+
+private fun isLeap(year: Int): Boolean =
+    year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
+
+@Composable
+private fun SettingsScreen(
+    selectedTheme: String, fontScale: Float,
+    referenceFileNames: Map<String, String>, onImportReference: (String) -> Unit,
+    onThemeChange: (String) -> Unit, onFontScaleChange: (Float) -> Unit,
+    onResetData: () -> Unit, onBack: () -> Unit
+) {
+    var showResetDialog by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("تنظیمات FIELDIX", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        Text("حالت نمایش", color = LightText, fontWeight = FontWeight.SemiBold)
+        listOf("light" to "روشن", "dark" to "تیره", "ocean" to "آبی–فیروزه‌ای").forEach { (key, title) ->
+            Card(Modifier.fillMaxWidth().clickable { onThemeChange(key) },
+                colors = CardDefaults.cardColors(containerColor = if (selectedTheme == key) MenuCardSurface else CardSurface)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selectedTheme == key, onClick = { onThemeChange(key) })
+                    Text(title, color = if (selectedTheme == key && selectedTheme != "light") MenuText else LightText)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("اندازه فونت", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text("اندازه فعلی: ${(fontScale * 100).toInt()}٪", color = SecondaryText)
+        Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("کوچک", color = SecondaryText, fontSize = 11.sp)
+            Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
+        }
+        Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("مدیریت فهرست‌ها", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text(
+            "برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کن. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد.",
+            color = SecondaryText, fontSize = 12.sp
+        )
+        referenceListDefinitions.forEach { (key, label) ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = CardSurface)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (referenceFileNames[key].isNullOrBlank()) "فایلی برای این فهرست ثبت نشده است." else "فایل ذخیره‌شده: " + referenceFileNames[key],
+                        color = SecondaryText, fontSize = 11.sp
+                    )
+                    OutlinedButton(
+                        onClick = { onImportReference(key) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (referenceFileNames[key].isNullOrBlank()) "بارگذاری فایل این فهرست" else "جایگزینی فایل این فهرست")
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("مدیریت اطلاعات", color = LightText, fontWeight = FontWeight.SemiBold)
+        Text(
+            "برای شروع یک پروژه یا برداشت جدید، می‌توانید تمام اطلاعات ثبت‌شده را پاک کنید. پیش از این کار، در صورت نیاز خروجی Excel بگیرید.",
+            color = SecondaryText, fontSize = 12.sp
+        )
+        OutlinedButton(
+            onClick = { showResetDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
+        ) {
+            Text("بازنشانی همه داده‌ها")
+        }
+    }
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text("تأیید بازنشانی اطلاعات") },
+            text = {
+                Text("تمام نقاط برداشت‌شده و اطلاعات سنگ‌شناسی، کانی‌سازی، دگرسانی، ساختاری، گسل، نمونه‌ها و توضیحات برای همیشه حذف می‌شوند. این عملیات قابل بازگشت نیست. تنظیمات ظاهری و لایسنس حفظ می‌شوند. آیا ادامه می‌دهید؟")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetDialog = false
+                    onResetData()
+                }) { Text("بله، حذف همه داده‌ها", color = Color(0xFFE57373)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) { Text("انصراف") }
+            },
+            containerColor = CardSurface,
+            titleContentColor = LightText,
+            textContentColor = LightText
+        )
+    }
+}
+
+@Composable
+private fun AboutScreen(onBack: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Navy).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("FIELDIX", color = MineralGreen, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text("Field Geology Data Collection System", color = Color.LightGray, fontSize = 12.sp)
+        Spacer(Modifier.height(32.dp))
+        AboutRow("نوع سازنده", "شخص حقیقی")
+        AboutRow("نام سازنده", "V.Momen")
+        AboutRow("نام تجاری", "FIELDIX")
+        AboutRow("ایمیل", "vahidmomen70@gmail.com")
+        AboutRow("وب‌سایت", "تعریف نشده")
+        Spacer(Modifier.weight(1f))
+        Text("Designed & Developed by V.Momen", color = Color.LightGray, fontSize = 12.sp)
+        Text("© FIELDIX – All Rights Reserved", color = Color.LightGray, fontSize = 11.sp)
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("بازگشت") }
+    }
+}
+
+@Composable
+private fun AboutRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color.LightGray)
+        Text(value, color = LightText, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun PlaceholderScreen(title: String, detail: String, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Navy).padding(24.dp)) {
+        Text(title, color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        Text(detail, color = LightText, fontSize = 15.sp)
+        Spacer(Modifier.weight(1f))
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("بازگشت") }
+    }
+}
