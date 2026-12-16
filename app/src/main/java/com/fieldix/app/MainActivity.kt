@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,6 +70,9 @@ private val LightText: Color get() = if (activeThemeKey == "dark") Color(0xFFF2F
 private val MenuText: Color get() = if (activeThemeKey == "light") Color(0xFF102A43) else Color(0xFFF0F6F7)
 private val SecondaryText: Color get() = if (activeThemeKey == "dark") Color(0xFFB0BEC5) else Color(0xFF5C7180)
 private const val PREFS = "fieldix_local_data"
+private const val PREF_DEFAULT_GEOLOGIST = "default_geologist"
+private const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
+private const val PREF_AUTO_GPS = "auto_gps"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
 private const val MIN_ALT_KEY = "min_alt_records"
@@ -1071,7 +1075,12 @@ private fun UnifiedPointEntryScreen(
 
     var wptNo by rememberSaveable { mutableStateOf(suggestedNo) }
     var date by rememberSaveable { mutableStateOf(today) }
-    var geologist by rememberSaveable { mutableStateOf(prefs.getString("geologist", "") ?: "") }
+    var geologist by rememberSaveable {
+        mutableStateOf(
+            prefs.getString(PREF_DEFAULT_GEOLOGIST, "").orEmpty()
+                .ifBlank { prefs.getString("geologist", "").orEmpty() }
+        )
+    }
     var profileNo by rememberSaveable { mutableStateOf(prefs.getString("profile_no", "") ?: "") }
     var xUtm by rememberSaveable { mutableStateOf("") }
     var yUtm by rememberSaveable { mutableStateOf("") }
@@ -1160,6 +1169,22 @@ private fun UnifiedPointEntryScreen(
         else message = "مجوز موقعیت مکانی صادر نشد."
     }
 
+    // Setting: fetch GPS automatically, only when the permission is already granted.
+    fun autoGpsIfEnabled() {
+        val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!isEditing && granted && prefs.getBoolean(PREF_AUTO_GPS, false)) fillGps()
+    }
+
+    // Setting: keep the screen awake while a point is being recorded.
+    val hostView = LocalView.current
+    DisposableEffect(hostView) {
+        hostView.keepScreenOn = prefs.getBoolean(PREF_KEEP_SCREEN_ON, false)
+        onDispose { hostView.keepScreenOn = false }
+    }
+    LaunchedEffect(Unit) {
+        if (xUtm.isBlank() && yUtm.isBlank()) autoGpsIfEnabled()
+    }
+
     fun resetForNextPoint() {
         val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
         wptNo = next
@@ -1170,6 +1195,7 @@ private fun UnifiedPointEntryScreen(
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
+        autoGpsIfEnabled()
     }
 
     Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -2008,6 +2034,15 @@ private fun SettingsScreen(
     onResetData: () -> Unit, onBack: () -> Unit
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
+    val settingsContext = LocalContext.current
+    val settingsPrefs = remember { settingsContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    var defaultGeologist by remember { mutableStateOf(settingsPrefs.getString(PREF_DEFAULT_GEOLOGIST, "").orEmpty()) }
+    var keepScreenOn by remember { mutableStateOf(settingsPrefs.getBoolean(PREF_KEEP_SCREEN_ON, false)) }
+    var autoGps by remember { mutableStateOf(settingsPrefs.getBoolean(PREF_AUTO_GPS, false)) }
+    val versionName = remember {
+        runCatching { settingsContext.packageManager.getPackageInfo(settingsContext.packageName, 0).versionName }
+            .getOrNull().orEmpty()
+    }
     Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("تنظیمات FIELDIX", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -2033,6 +2068,39 @@ private fun SettingsScreen(
             Text("بزرگ", color = SecondaryText, fontSize = 11.sp)
         }
         Text("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند.", color = SecondaryText, fontSize = 12.sp)
+        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
+        Text("برداشت صحرایی", color = LightText, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = defaultGeologist,
+            onValueChange = {
+                defaultGeologist = it
+                settingsPrefs.edit().putString(PREF_DEFAULT_GEOLOGIST, it.trim()).apply()
+            },
+            label = { Text("نام زمین‌شناس پیش‌فرض") },
+            supportingText = { Text("در فرم هر نقطه جدید به‌صورت خودکار وارد می‌شود.") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("روشن ماندن صفحه", color = LightText)
+                Text("هنگام ثبت اطلاعات نقطه، صفحه خودکار خاموش نمی‌شود.", color = SecondaryText, fontSize = 12.sp)
+            }
+            Switch(checked = keepScreenOn, onCheckedChange = {
+                keepScreenOn = it
+                settingsPrefs.edit().putBoolean(PREF_KEEP_SCREEN_ON, it).apply()
+            })
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("دریافت خودکار GPS", color = LightText)
+                Text("با باز شدن فرم نقطه جدید، مختصات خودکار دریافت می‌شود (نیازمند مجوز موقعیت مکانی).", color = SecondaryText, fontSize = 12.sp)
+            }
+            Switch(checked = autoGps, onCheckedChange = {
+                autoGps = it
+                settingsPrefs.edit().putBoolean(PREF_AUTO_GPS, it).apply()
+            })
+        }
         HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
         Text("مدیریت فهرست‌ها", color = LightText, fontWeight = FontWeight.SemiBold)
         Text(
@@ -2071,6 +2139,9 @@ private fun SettingsScreen(
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
         ) {
             Text("بازنشانی همه داده‌ها")
+        }
+        if (versionName.isNotBlank()) {
+            Text("FIELDIX · نسخه $versionName", color = SecondaryText, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
         }
     }
     if (showResetDialog) {
