@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
@@ -121,6 +122,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = scheme,
                 shapes = Shapes(
+                    extraSmall = RoundedCornerShape(10.dp),
                     small = RoundedCornerShape(10.dp),
                     medium = RoundedCornerShape(14.dp),
                     large = RoundedCornerShape(20.dp)
@@ -1680,6 +1682,8 @@ private fun ReferenceDropdown(
             },
             singleLine = true,
             modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            shape = RoundedCornerShape(10.dp),
+            textStyle = TextStyle(fontSize = 14.sp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MineralGreen,
                 focusedLabelColor = MineralGreen,
@@ -1731,7 +1735,8 @@ private fun InputField(
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
+        textStyle = TextStyle(fontSize = 14.sp),
         keyboardOptions = KeyboardOptions(
             keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
         ),
@@ -1739,7 +1744,7 @@ private fun InputField(
             focusedBorderColor = MineralGreen,
             focusedLabelColor = MineralGreen,
             cursorColor = MineralGreen,
-            unfocusedBorderColor = SecondaryText.copy(alpha = 0.55f)
+            unfocusedBorderColor = SecondaryText.copy(alpha = 0.35f)
         )
     )
 }
