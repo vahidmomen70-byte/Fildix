@@ -22,24 +22,26 @@ suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri
         val records = dao.getAllFieldPoints()
         val sheet = workbook.createSheet("FIELDIX", 0)
         writeRow(sheet, 0, listOf(
-            "index", "FID", "Id", "WPT_NO", "Date", "Geologist", "Profile_No",
+            "FID", "Id", "WPT_NO", "Date", "Geologist", "Profile_No",
             "X_UTM", "Y_UTM", "Z_UTM", "Lithology", "colour", "colour Modifier",
             "Contact", "Mineral", "Alt_Weak", "Alt_Modrate", "Alt_Strong",
             "Structur", "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
             "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault",
             "Anlz", "Anlz_Typ", "Pic_Num", "Describe",
-            "Prop_BH/TR", "Rake"
+            "Prop_BH/TR", "Rake",
+            "Drill_Name", "Drill_Azimuth", "Drill_Depth"
         ))
         records.forEachIndexed { index, row ->
             writeRow(sheet, index + 1, listOf(
-                (index + 1).toString(), row.fid, row.id.toString(), row.wptNo,
+                row.fid, row.id.toString(), row.wptNo,
                 row.date, row.geologist, row.profileNo, row.xUtm, row.yUtm, row.zUtm,
                 row.lithology, row.colour, row.colourModifier, row.contact,
                 row.mineral, row.weak, row.moderate, row.strong,
                 row.structure, row.azimuth, row.dip, row.dipDirection, row.length,
                 row.thickness, row.typeFault, row.faultAzimuth, row.faultDip,
                 row.faultDipDirection, row.anlz, row.anlzTyp,
-                row.picNum, row.description, row.propBhTr, row.rake
+                row.picNum, row.description, row.propBhTr, row.rake,
+                row.drillName, row.drillAzimuth, row.drillDepth
             ))
         }
         workbook.write()
