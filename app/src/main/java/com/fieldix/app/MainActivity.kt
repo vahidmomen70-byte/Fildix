@@ -82,20 +82,23 @@ import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
 
 private var activeThemeKey by mutableStateOf("ocean")
-private val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFF102A43) }
-private val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); else -> Color.White }
-private val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); else -> Color(0xFF1D4966) }
-private val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); else -> Color(0xFF36A6A6) }
-private val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); else -> Color(0xFFF0F6F7) }
-private val LightText: Color get() = if (activeThemeKey == "dark") Color(0xFFF2F5F7) else Color(0xFF102A43)
-private val MenuText: Color get() = if (activeThemeKey == "light") Color(0xFF102A43) else Color(0xFFF0F6F7)
-private val SecondaryText: Color get() = if (activeThemeKey == "dark") Color(0xFFB0BEC5) else Color(0xFF5C7180)
+private val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); "pinterest" -> Color(0xFFFFFFFF); else -> Color(0xFF102A43) }
+private val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); "pinterest" -> Color(0xFFF5F5F5); else -> Color.White }
+private val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); "pinterest" -> Color(0xFFFDE7EB); else -> Color(0xFF1D4966) }
+private val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); "pinterest" -> Color(0xFFE60023); else -> Color(0xFF36A6A6) }
+private val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); "pinterest" -> Color(0xFFFFFFFF); else -> Color(0xFFF0F6F7) }
+private val LightText: Color get() = when (activeThemeKey) { "dark" -> Color(0xFFF2F5F7); "pinterest" -> Color(0xFF111111); else -> Color(0xFF102A43) }
+private val MenuText: Color get() = when (activeThemeKey) { "light" -> Color(0xFF102A43); "pinterest" -> Color(0xFF111111); else -> Color(0xFFF0F6F7) }
+private val SecondaryText: Color get() = when (activeThemeKey) { "dark" -> Color(0xFFB0BEC5); "pinterest" -> Color(0xFF767676); else -> Color(0xFF5C7180) }
 /** Muted text drawn directly on the screen background (not inside a card). */
 private val SubtleText: Color get() = MenuText.copy(alpha = 0.72f)
+private var activeLanguage by mutableStateOf("fa")
+private fun tr(fa: String, en: String): String = if (activeLanguage == "en") en else fa
 private const val PREFS = "fieldix_local_data"
 private const val PREF_DEFAULT_GEOLOGIST = "default_geologist"
 private const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
 private const val PREF_AUTO_GPS = "auto_gps"
+private const val PREF_LANGUAGE = "app_language"
 private const val POINTS_KEY = "wp_points"
 private const val LITHOLOGY_KEY = "lithology_records"
 private const val MIN_ALT_KEY = "min_alt_records"
@@ -256,6 +259,7 @@ private fun FieldixApp() {
     var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", "ocean") ?: "ocean") }
     var fontScale by rememberSaveable { mutableFloatStateOf(settingsPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)) }
     SideEffect { activeThemeKey = selectedTheme }
+    LaunchedEffect(Unit) { activeLanguage = settingsPrefs.getString(PREF_LANGUAGE, "fa") ?: "fa" }
     val baseDensity = LocalDensity.current
     val database = remember(context) { FieldixDatabase.getInstance(context) }
     val dao = remember(database) { database.fieldixDao() }
@@ -665,17 +669,17 @@ private fun HomeScreen(
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("شروع برداشت نقطه جدید", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(tr("شروع برداشت نقطه جدید", "Start new point"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile("نقاط ثبت‌شده", Icons.Filled.LocationOn, Color(0xFFF59E0B), Modifier.weight(1f), onRecorded)
+            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Color(0xFFF59E0B), Modifier.weight(1f), onRecorded)
             HomeTile("خروجی Excel", Icons.Filled.Download, Color(0xFF16A34A), Modifier.weight(1f), onExport)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HomeTile(licenseLabel, Icons.Filled.VerifiedUser, Color(0xFF7C3AED), Modifier.weight(1f), onLicense)
-            HomeTile("تنظیمات", Icons.Filled.Settings, Color(0xFFE11D48), Modifier.weight(1f), onSettings)
+            HomeTile(tr("تنظیمات", "Settings"), Icons.Filled.Settings, Color(0xFFE11D48), Modifier.weight(1f), onSettings)
         }
         TextButton(onClick = onAbout, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Icon(Icons.Filled.Info, contentDescription = null, tint = SubtleText, modifier = Modifier.size(18.dp))
@@ -1321,6 +1325,7 @@ private fun UnifiedPointEntryScreen(
             alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
             indexMine = r.indexMine
             drillName = r.drillName; drillAzimuth = r.drillAzimuth; drillDepth = r.drillDepth; drillDepthActual = r.drillDepthActual
+            oldWorks = r.oldWorks
             structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = derivedDipDirection(r.azimuth)
             length = r.length; thickness = r.thickness
             typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
@@ -1388,7 +1393,7 @@ private fun UnifiedPointEntryScreen(
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
-        drillName = ""; drillAzimuth = ""; drillDepth = ""; drillDepthActual = ""
+        drillName = ""; drillAzimuth = ""; drillDepth = ""; drillDepthActual = ""; oldWorks = false
         autoGpsIfEnabled()
     }
 
@@ -1409,7 +1414,7 @@ private fun UnifiedPointEntryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (expandedSection == 1) item {
-                FormPanel(title = "1. WP & CS | اطلاعات نقطه") {
+                FormPanel(title = tr("1. WP & CS | اطلاعات نقطه", "1. WP & CS | Point info")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
@@ -1453,7 +1458,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 2) item {
-                FormPanel(title = "2. Lithology | سنگ‌شناسی") {
+                FormPanel(title = tr("2. Lithology | سنگ‌شناسی", "2. Lithology | Lithology")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
                         ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
@@ -1463,25 +1468,28 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 3) item {
-                FormPanel(title = "3. MIN & ALT | کانی‌سازی و دگرسانی") {
+                FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
+                        Spacer(Modifier.height(10.dp))
+                        Text(tr("شدت دگرسانی", "Alteration intensity"), color = SecondaryText, fontSize = 12.sp,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
+                                ReferenceDropdown("Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
                             }
                             Box(Modifier.weight(1f)) {
-                                ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
+                                ReferenceDropdown("Moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
                             }
                             Box(Modifier.weight(1f)) {
-                                ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
+                                ReferenceDropdown("Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
                             }
                         }
                     }
                 }
             }
             if (expandedSection == 4) item {
-                FormPanel(title = "4. Structural | اطلاعات ساختاری") {
+                FormPanel(title = tr("4. Structural | اطلاعات ساختاری", "4. Structural | Structural data")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -1492,7 +1500,7 @@ private fun UnifiedPointEntryScreen(
                                 InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
                             }
                         }
-                        DerivedDirectionField(label = "DDirection", value = dipDirection, manual = dipDirectionManual, onManualChange = { on -> dipDirectionManual = on; if (!on) dipDirection = derivedDipDirection(azimuth) }, onValueChange = { dipDirection = it.filter(Char::isDigit).take(3) })
+                        DerivedDirectionField(label = "DDirection", vertical = dip.trim() == "90", value = dipDirection, manual = dipDirectionManual, onManualChange = { on -> dipDirectionManual = on; if (!on) dipDirection = derivedDipDirection(azimuth) }, onValueChange = { dipDirection = it.filter(Char::isDigit).take(3) })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
                                 InputField("Length", length, { length = it }, numeric = true)
@@ -1505,7 +1513,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 5) item {
-                FormPanel(title = "5. Fault | اطلاعات گسل") {
+                FormPanel(title = tr("5. Fault | اطلاعات گسل", "5. Fault | Fault data")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -1516,13 +1524,13 @@ private fun UnifiedPointEntryScreen(
                                 InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
                             }
                         }
-                        DerivedDirectionField(label = "Dddirection_Fault", value = faultDipDirection, manual = faultDipDirectionManual, onManualChange = { on -> faultDipDirectionManual = on; if (!on) faultDipDirection = derivedDipDirection(faultAzimuth) }, onValueChange = { faultDipDirection = it.filter(Char::isDigit).take(3) })
+                        DerivedDirectionField(label = "Dddirection_Fault", vertical = faultDip.trim() == "90", value = faultDipDirection, manual = faultDipDirectionManual, onManualChange = { on -> faultDipDirectionManual = on; if (!on) faultDipDirection = derivedDipDirection(faultAzimuth) }, onValueChange = { faultDipDirection = it.filter(Char::isDigit).take(3) })
                         InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                     }
                 }
             }
             if (expandedSection == 6) item {
-                FormPanel(title = "6. SMP & DESC | نمونه و توضیحات") {
+                FormPanel(title = tr("6. SMP & DESC | نمونه و توضیحات", "6. SMP & DESC | Sample & description")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         InputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
@@ -1579,7 +1587,7 @@ private fun UnifiedPointEntryScreen(
             }
 
             if (expandedSection == 7) item {
-                FormPanel(title = "7. Drilling | گمانه") {
+                FormPanel(title = tr("7. Drilling | گمانه", "7. Drilling | Drilling")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         InputField("اسم (Name)", drillName, { drillName = it })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -1599,10 +1607,10 @@ private fun UnifiedPointEntryScreen(
             onClick = {
                 val az = normalizeAngle(azimuth, 0, 360, 3)
                 val dp = normalizeAngle(dip, 0, 90, 2)
-                val dd = normalizeAngle(dipDirection, 0, 360, 3)
+                val dd = if (dip.trim() == "90") "" else normalizeAngle(dipDirection, 0, 360, 3)
                 val faz = normalizeAngle(faultAzimuth, 0, 360, 3)
                 val fdp = normalizeAngle(faultDip, 0, 90, 2)
-                val fdd = normalizeAngle(faultDipDirection, 0, 360, 3)
+                val fdd = if (faultDip.trim() == "90") "" else normalizeAngle(faultDipDirection, 0, 360, 3)
                 val rk = if (rake.isBlank()) "" else rake.toIntOrNull()?.takeIf { it in -90..90 }?.toString()
                 val lenOk = length.isBlank() || length.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
                 val thickOk = thickness.isBlank() || thickness.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
@@ -1654,7 +1662,8 @@ private fun UnifiedPointEntryScreen(
                             drillName = drillName.trim(),
                             drillAzimuth = drillAzimuth.trim(),
                             drillDepth = drillDepth.trim().replace(',', '.'),
-                            drillDepthActual = drillDepthActual.trim().replace(',', '.')
+                            drillDepthActual = drillDepthActual.trim().replace(',', '.'),
+                            oldWorks = oldWorks
                         )
                         scope.launch {
                             saving = true
@@ -1700,14 +1709,24 @@ private fun DerivedDirectionField(
     value: String,
     manual: Boolean,
     onManualChange: (Boolean) -> Unit,
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
+    vertical: Boolean = false
 ) {
+    val editable = manual && !vertical
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
-            value = value,
-            onValueChange = { if (manual) onValueChange(it) },
-            readOnly = !manual,
-            label = { Text(if (manual) "$label (دستی)" else "$label (محاسبه خودکار)") },
+            value = if (vertical) "" else value,
+            onValueChange = { if (editable) onValueChange(it) },
+            readOnly = !editable,
+            label = {
+                Text(
+                    when {
+                        vertical -> "$label (Dip 90°: leave empty)"
+                        manual -> "$label (manual)"
+                        else -> "$label (auto)"
+                    }
+                )
+            },
             modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
@@ -1718,8 +1737,10 @@ private fun DerivedDirectionField(
                 unfocusedBorderColor = SecondaryText.copy(alpha = 0.35f)
             )
         )
-        TextButton(onClick = { onManualChange(!manual) }) {
-            Text(if (manual) "خودکار" else "دستی", color = MineralGreen, fontSize = 12.sp)
+        if (!vertical) {
+            TextButton(onClick = { onManualChange(!manual) }) {
+                Text(if (manual) "خودکار" else "دستی", color = MineralGreen, fontSize = 12.sp)
+            }
         }
     }
 }
@@ -1875,7 +1896,7 @@ private fun RecordedPointsScreen(
 
     Column(Modifier.fillMaxSize().background(Navy).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("نقاط ثبت‌شده", color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(tr("نقاط ثبت‌شده", "Recorded points"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             BackChip(onBack)
         }
@@ -2359,12 +2380,23 @@ private fun SettingsScreen(
             BackChip(onBack)
         }
         SectionLabel("حالت نمایش")
-        listOf("light" to "روشن", "dark" to "تیره", "ocean" to "آبی–فیروزه‌ای").forEach { (key, title) ->
+        listOf("light" to "روشن", "dark" to "تیره", "pinterest" to "پینترست", "ocean" to "آبی–فیروزه‌ای").forEach { (key, title) ->
             Card(Modifier.fillMaxWidth().clickable { onThemeChange(key) },
                 colors = CardDefaults.cardColors(containerColor = if (selectedTheme == key) MenuCardSurface else CardSurface)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = selectedTheme == key, onClick = { onThemeChange(key) })
                     Text(title, color = if (selectedTheme == key && selectedTheme != "light") MenuText else LightText)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        SectionLabel(tr("زبان", "Language"))
+        listOf("fa" to "فارسی", "en" to "English").forEach { (key, title) ->
+            Card(Modifier.fillMaxWidth().clickable { activeLanguage = key; settingsPrefs.edit().putString(PREF_LANGUAGE, key).apply() },
+                colors = CardDefaults.cardColors(containerColor = if (activeLanguage == key) MenuCardSurface else CardSurface)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = activeLanguage == key, onClick = { activeLanguage = key; settingsPrefs.edit().putString(PREF_LANGUAGE, key).apply() })
+                    Text(title, color = if (activeLanguage == key) MenuText else LightText)
                 }
             }
         }
