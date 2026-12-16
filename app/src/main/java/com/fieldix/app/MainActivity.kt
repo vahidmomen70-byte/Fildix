@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
@@ -121,6 +122,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = scheme,
                 shapes = Shapes(
+                    extraSmall = RoundedCornerShape(10.dp),
                     small = RoundedCornerShape(10.dp),
                     medium = RoundedCornerShape(14.dp),
                     large = RoundedCornerShape(20.dp)
@@ -1303,6 +1305,8 @@ private fun UnifiedPointEntryScreen(
     var message by remember { mutableStateOf("") }
     var propertyExpanded by remember { mutableStateOf(false) }
     var expandedSection by rememberSaveable { mutableIntStateOf(1) }
+    var dipDirectionManual by rememberSaveable { mutableStateOf(false) }
+    var faultDipDirectionManual by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(initialRecord) {
         initialRecord?.let { r ->
@@ -1445,9 +1449,9 @@ private fun UnifiedPointEntryScreen(
                 FormPanel(title = "4. Structural | اطلاعات ساختاری") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
-                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
+                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                         InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
-                        ReadOnlyInputField("DDirection (محاسبه خودکار)", dipDirection)
+                        DerivedDirectionField(label = "DDirection", value = dipDirection, manual = dipDirectionManual, onManualChange = { on -> dipDirectionManual = on; if (!on) dipDirection = derivedDipDirection(azimuth) }, onValueChange = { dipDirection = it.filter(Char::isDigit).take(3) })
                         InputField("Length", length, { length = it }, numeric = true)
                         InputField("Thickness", thickness, { thickness = it }, numeric = true)
                     }
@@ -1457,9 +1461,9 @@ private fun UnifiedPointEntryScreen(
                 FormPanel(title = "5. Fault | اطلاعات گسل") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
-                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
+                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
                         InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
-                        ReadOnlyInputField("Dddirection_Fault (محاسبه خودکار)", faultDipDirection)
+                        DerivedDirectionField(label = "Dddirection_Fault", value = faultDipDirection, manual = faultDipDirectionManual, onManualChange = { on -> faultDipDirectionManual = on; if (!on) faultDipDirection = derivedDipDirection(faultAzimuth) }, onValueChange = { faultDipDirection = it.filter(Char::isDigit).take(3) })
                         InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                     }
                 }
@@ -1615,6 +1619,37 @@ private fun derivedDipDirection(rawAzimuth: String): String {
     return ((value + 90) % 360).toString().padStart(3, '0')
 }
 
+/** Dip direction: calculated from the azimuth by default; the switch lets the geologist type a value. */
+@Composable
+private fun DerivedDirectionField(
+    label: String,
+    value: String,
+    manual: Boolean,
+    onManualChange: (Boolean) -> Unit,
+    onValueChange: (String) -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { if (manual) onValueChange(it) },
+            readOnly = !manual,
+            label = { Text(if (manual) "$label (دستی)" else "$label (محاسبه خودکار)") },
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            textStyle = TextStyle(fontSize = 14.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen,
+                unfocusedBorderColor = SecondaryText.copy(alpha = 0.35f)
+            )
+        )
+        TextButton(onClick = { onManualChange(!manual) }) {
+            Text(if (manual) "خودکار" else "دستی", color = MineralGreen, fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 private fun ReadOnlyInputField(label: String, value: String) {
     OutlinedTextField(
@@ -1680,6 +1715,8 @@ private fun ReferenceDropdown(
             },
             singleLine = true,
             modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            shape = RoundedCornerShape(10.dp),
+            textStyle = TextStyle(fontSize = 14.sp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MineralGreen,
                 focusedLabelColor = MineralGreen,
@@ -1731,7 +1768,8 @@ private fun InputField(
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
+        textStyle = TextStyle(fontSize = 14.sp),
         keyboardOptions = KeyboardOptions(
             keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
         ),
@@ -1739,7 +1777,7 @@ private fun InputField(
             focusedBorderColor = MineralGreen,
             focusedLabelColor = MineralGreen,
             cursorColor = MineralGreen,
-            unfocusedBorderColor = SecondaryText.copy(alpha = 0.55f)
+            unfocusedBorderColor = SecondaryText.copy(alpha = 0.35f)
         )
     )
 }
