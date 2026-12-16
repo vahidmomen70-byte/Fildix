@@ -1308,15 +1308,9 @@ private fun UnifiedPointEntryScreen(
     var dipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var faultDipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var oldWorks by rememberSaveable { mutableStateOf(false) }
-    var holeId by rememberSaveable { mutableStateOf("") }
-    var holeAzimuth by rememberSaveable { mutableStateOf("") }
-    var holeDip by rememberSaveable { mutableStateOf("") }
-    var holeTotalDepth by rememberSaveable { mutableStateOf("") }
-    var holeFrom by rememberSaveable { mutableStateOf("") }
-    var holeTo by rememberSaveable { mutableStateOf("") }
-    var coreRecovery by rememberSaveable { mutableStateOf("") }
-    var rqd by rememberSaveable { mutableStateOf("") }
-    var holeRemark by rememberSaveable { mutableStateOf("") }
+    var drillName by rememberSaveable { mutableStateOf("") }
+    var drillAzimuth by rememberSaveable { mutableStateOf("") }
+    var drillDepth by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(initialRecord) {
         initialRecord?.let { r ->
@@ -1325,6 +1319,7 @@ private fun UnifiedPointEntryScreen(
             lithology = r.lithology; colour = r.colour; colourModifier = r.colourModifier; contact = r.contact
             alteration = r.alteration; weak = r.weak; moderate = r.moderate; strong = r.strong; mineral = r.mineral
             indexMine = r.indexMine
+            drillName = r.drillName; drillAzimuth = r.drillAzimuth; drillDepth = r.drillDepth
             structure = r.structure; azimuth = r.azimuth; dip = r.dip; dipDirection = derivedDipDirection(r.azimuth)
             length = r.length; thickness = r.thickness
             typeFault = r.typeFault; faultAzimuth = r.faultAzimuth; faultDip = r.faultDip
@@ -1392,6 +1387,7 @@ private fun UnifiedPointEntryScreen(
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
+        drillName = ""; drillAzimuth = ""; drillDepth = ""
         autoGpsIfEnabled()
     }
 
@@ -1584,23 +1580,11 @@ private fun UnifiedPointEntryScreen(
             if (expandedSection == 7) item {
                 FormPanel(title = "7. Drilling | گمانه") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                        InputField("اسم (Name)", drillName, { drillName = it })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { InputField("Hole_ID", holeId, { holeId = it }) }
-                            Box(Modifier.weight(1f)) { InputField("Total_Depth (m)", holeTotalDepth, { holeTotalDepth = it }, numeric = true) }
+                            Box(Modifier.weight(1f)) { InputField("ازیموت (Azimuth)", drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
+                            Box(Modifier.weight(1f)) { InputField("عمق پیشنهادی (m)", drillDepth, { drillDepth = it }, numeric = true) }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { InputField("Azimuth (000–360)", holeAzimuth, { holeAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
-                            Box(Modifier.weight(1f)) { InputField("Dip (00–90)", holeDip, { holeDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { InputField("From (m)", holeFrom, { holeFrom = it }, numeric = true) }
-                            Box(Modifier.weight(1f)) { InputField("To (m)", holeTo, { holeTo = it }, numeric = true) }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { InputField("Core_Recovery (%)", coreRecovery, { coreRecovery = it }, numeric = true) }
-                            Box(Modifier.weight(1f)) { InputField("RQD (%)", rqd, { rqd = it }, numeric = true) }
-                        }
-                        InputField("Remark", holeRemark, { holeRemark = it })
                     }
                 }
             }
@@ -1664,7 +1648,10 @@ private fun UnifiedPointEntryScreen(
                             fid = initialRecord?.fid.orEmpty(),
                             propBhTr = propBhTr,
                             picNum = wptNo,
-                            description = description.trim()
+                            description = description.trim(),
+                            drillName = drillName.trim(),
+                            drillAzimuth = drillAzimuth.trim(),
+                            drillDepth = drillDepth.trim().replace(',', '.')
                         )
                         scope.launch {
                             saving = true

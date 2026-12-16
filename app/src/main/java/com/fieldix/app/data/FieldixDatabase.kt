@@ -167,7 +167,10 @@ data class FieldPointEntity(
     @ColumnInfo(defaultValue = "''") val indexMine: String = "",
     val propBhTr: String = "",
     val picNum: String = "",
-    val description: String = ""
+    val description: String = "",
+    @ColumnInfo(defaultValue = "''") val drillName: String = "",
+    @ColumnInfo(defaultValue = "''") val drillAzimuth: String = "",
+    @ColumnInfo(defaultValue = "''") val drillDepth: String = ""
 )
 
 @Entity(tableName = "migration_state")
@@ -525,6 +528,14 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE field_points ADD COLUMN drillName TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE field_points ADD COLUMN drillAzimuth TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE field_points ADD COLUMN drillDepth TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Database(
     entities = [
         WaypointEntity::class,
@@ -536,7 +547,7 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
         MigrationStateEntity::class,
         FieldPointEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class FieldixDatabase : RoomDatabase() {
@@ -551,7 +562,7 @@ abstract class FieldixDatabase : RoomDatabase() {
                     context.applicationContext,
                     FieldixDatabase::class.java,
                     "fieldix_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
             }
     }
 }
