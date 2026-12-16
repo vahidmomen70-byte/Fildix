@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -45,6 +46,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1137,6 +1139,70 @@ private fun MinAltScreen(
     }
 }
 
+/** Six section tabs in one row. The selected tab is filled with the primary color. */
+@Composable
+private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Structural", "Fault", "SMP & DESC")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, MineralGreen.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+    ) {
+        labels.forEachIndexed { index, label ->
+            val number = index + 1
+            val isSelected = selected == number
+            Column(
+                Modifier
+                    .weight(1f)
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelect(number) }
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = number.toString(),
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else SecondaryText,
+                    fontSize = 10.sp
+                )
+                Text(
+                    text = label,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MenuText,
+                    fontSize = 9.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 11.sp
+                )
+            }
+        }
+    }
+}
+
+/** Card for the selected tab's fields. It has no toggle, since the tab bar already switches sections. */
+@Composable
+private fun FormPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(14.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                title,
+                color = MineralGreen,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+            content()
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AccordionSection(
@@ -1324,12 +1390,15 @@ private fun UnifiedPointEntryScreen(
             BackChip(onBack)
         }
 
+        FormTabBar(selected = expandedSection, onSelect = { expandedSection = it })
+        Spacer(Modifier.height(10.dp))
+
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item {
-                AccordionSection(title = "1. WP & CS | اطلاعات نقطه", expanded = expandedSection == 1, onToggle = { expandedSection = if (expandedSection == 1) 0 else 1 }) {
+            if (expandedSection == 1) item {
+                FormPanel(title = "1. WP & CS | اطلاعات نقطه") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
                         InputField("Date (شمسی)", date, { date = it })
@@ -1352,8 +1421,8 @@ private fun UnifiedPointEntryScreen(
                     }
                 }
             }
-            item {
-                AccordionSection(title = "2. Lithology | سنگ‌شناسی", expanded = expandedSection == 2, onToggle = { expandedSection = if (expandedSection == 2) 0 else 2 }) {
+            if (expandedSection == 2) item {
+                FormPanel(title = "2. Lithology | سنگ‌شناسی") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
                         ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
@@ -1362,8 +1431,8 @@ private fun UnifiedPointEntryScreen(
                     }
                 }
             }
-            item {
-                AccordionSection(title = "3. MIN & ALT | کانی‌سازی و دگرسانی", expanded = expandedSection == 3, onToggle = { expandedSection = if (expandedSection == 3) 0 else 3 }) {
+            if (expandedSection == 3) item {
+                FormPanel(title = "3. MIN & ALT | کانی‌سازی و دگرسانی") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
@@ -1372,8 +1441,8 @@ private fun UnifiedPointEntryScreen(
                     }
                 }
             }
-            item {
-                AccordionSection(title = "4. Structural | اطلاعات ساختاری", expanded = expandedSection == 4, onToggle = { expandedSection = if (expandedSection == 4) 0 else 4 }) {
+            if (expandedSection == 4) item {
+                FormPanel(title = "4. Structural | اطلاعات ساختاری") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
                         InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); dipDirection = derivedDipDirection(azimuth) }, numeric = true)
@@ -1384,8 +1453,8 @@ private fun UnifiedPointEntryScreen(
                     }
                 }
             }
-            item {
-                AccordionSection(title = "5. Fault | اطلاعات گسل", expanded = expandedSection == 5, onToggle = { expandedSection = if (expandedSection == 5) 0 else 5 }) {
+            if (expandedSection == 5) item {
+                FormPanel(title = "5. Fault | اطلاعات گسل") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
                         InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
@@ -1395,8 +1464,8 @@ private fun UnifiedPointEntryScreen(
                     }
                 }
             }
-            item {
-                AccordionSection(title = "6. SMP & DESC | نمونه و توضیحات", expanded = expandedSection == 6, onToggle = { expandedSection = if (expandedSection == 6) 0 else 6 }) {
+            if (expandedSection == 6) item {
+                FormPanel(title = "6. SMP & DESC | نمونه و توضیحات") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         InputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
