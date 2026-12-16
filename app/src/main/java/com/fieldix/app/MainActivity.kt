@@ -1404,14 +1404,34 @@ private fun UnifiedPointEntryScreen(
             if (expandedSection == 1) item {
                 FormPanel(title = "1. WP & CS | اطلاعات نقطه") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
-                        InputField("Date (شمسی)", date, { date = it })
-                        InputField("Geologist", geologist, { geologist = it })
-                        InputField("Profile_No", profileNo, { profileNo = it })
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Date (شمسی)", date, { date = it })
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                InputField("Geologist", geologist, { geologist = it })
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Profile_No", profileNo, { profileNo = it })
+                            }
+                        }
                         Text("مختصات UTM", color = MineralGreen, fontWeight = FontWeight.SemiBold)
-                        InputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
-                        InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
-                        InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                InputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
+                            }
+                        }
                         OutlinedButton(
                             onClick = {
                                 val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -1439,9 +1459,17 @@ private fun UnifiedPointEntryScreen(
                 FormPanel(title = "3. MIN & ALT | کانی‌سازی و دگرسانی") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
-                        ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
-                        ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
-                        ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                ReferenceDropdown("Alt_Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
+                            }
+                            Box(Modifier.weight(1f)) {
+                                ReferenceDropdown("Alt_Modrate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
+                            }
+                            Box(Modifier.weight(1f)) {
+                                ReferenceDropdown("Alt_Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
+                            }
+                        }
                     }
                 }
             }
@@ -1449,11 +1477,23 @@ private fun UnifiedPointEntryScreen(
                 FormPanel(title = "4. Structural | اطلاعات ساختاری") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
-                        InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true)
-                        InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true)
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                            }
+                        }
                         DerivedDirectionField(label = "DDirection", value = dipDirection, manual = dipDirectionManual, onManualChange = { on -> dipDirectionManual = on; if (!on) dipDirection = derivedDipDirection(azimuth) }, onValueChange = { dipDirection = it.filter(Char::isDigit).take(3) })
-                        InputField("Length", length, { length = it }, numeric = true)
-                        InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                InputField("Length", length, { length = it }, numeric = true)
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                            }
+                        }
                     }
                 }
             }
@@ -1461,8 +1501,14 @@ private fun UnifiedPointEntryScreen(
                 FormPanel(title = "5. Fault | اطلاعات گسل") {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
-                        InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
-                        InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.weight(1f)) {
+                                InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
+                            }
+                            Box(Modifier.weight(1f)) {
+                                InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                            }
+                        }
                         DerivedDirectionField(label = "Dddirection_Fault", value = faultDipDirection, manual = faultDipDirectionManual, onManualChange = { on -> faultDipDirectionManual = on; if (!on) faultDipDirection = derivedDipDirection(faultAzimuth) }, onValueChange = { faultDipDirection = it.filter(Char::isDigit).take(3) })
                         InputField("Rake (-90 تا +90)", rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                     }
