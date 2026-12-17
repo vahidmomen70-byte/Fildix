@@ -1471,20 +1471,9 @@ private fun UnifiedPointEntryScreen(
                 FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
-                        Spacer(Modifier.height(10.dp))
-                        Text(tr("شدت دگرسانی", "Alteration intensity"), color = SecondaryText, fontSize = 12.sp,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                ReferenceDropdown("Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
-                            }
-                            Box(Modifier.weight(1f)) {
-                                ReferenceDropdown("Moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
-                            }
-                            Box(Modifier.weight(1f)) {
-                                ReferenceDropdown("Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
-                            }
-                        }
+                        ReferenceDropdown("Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
+                        ReferenceDropdown("Moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
+                        ReferenceDropdown("Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
                     }
                 }
             }
