@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1410,7 +1412,22 @@ private fun UnifiedPointEntryScreen(
         Spacer(Modifier.height(10.dp))
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .pointerInput(Unit) {
+                    var drag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { drag = 0f },
+                        onDragCancel = { drag = 0f },
+                        onDragEnd = {
+                            val current = expandedSection
+                            when {
+                                drag < -120f && current < 7 -> expandedSection = current + 1
+                                drag > 120f && current > 1 -> expandedSection = current - 1
+                            }
+                        }
+                    ) { _, dragAmount -> drag += dragAmount }
+                },
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (expandedSection == 1) item {
