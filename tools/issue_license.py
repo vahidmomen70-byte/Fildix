@@ -12,6 +12,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 
+PLAN_DAYS = {"monthly": 30, "quarterly": 90, "yearly": 365}
+PLAN_LABELS = {"monthly": "Monthly", "quarterly": "Quarterly", "yearly": "Yearly"}
+
+
 def b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
@@ -28,10 +32,15 @@ def main():
     parser.add_argument("--edition", default="Standard", help="License edition label")
     parser.add_argument("--license-id", default=None, help="Optional license ID")
     group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--plan", choices=sorted(PLAN_DAYS), help="Preset plan: monthly (30 days), quarterly (90 days), yearly (365 days)")
     group.add_argument("--expires-days", type=int, help="Validity duration in days")
     group.add_argument("--perpetual", action="store_true", help="Issue a perpetual license")
     args = parser.parse_args()
 
+    if args.plan:
+        args.expires_days = PLAN_DAYS[args.plan]
+        if args.edition == "Standard":
+            args.edition = PLAN_LABELS[args.plan]
     if args.expires_days is not None and args.expires_days < 1:
         parser.error("--expires-days must be at least 1")
 
