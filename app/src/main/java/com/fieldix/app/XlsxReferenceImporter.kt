@@ -18,10 +18,10 @@ internal object XlsxReferenceImporter {
     data class Result(val fileName: String, val values: Map<String, List<ReferenceOption>>)
 
     fun importList(context: Context, uri: Uri, listKey: String): Result {
-        require(listKey in listKeys) { "نوع فهرست انتخاب‌شده معتبر نیست." }
+        require(listKey in listKeys) { tr("نوع فهرست انتخاب‌شده معتبر نیست.") }
         val temp = File(context.cacheDir, "reference_import_" + listKey + ".xlsx")
         context.contentResolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "امکان خواندن فایل انتخاب‌شده وجود ندارد." }
+            requireNotNull(input) { tr("امکان خواندن فایل انتخاب‌شده وجود ندارد.") }
             FileOutputStream(temp).use { output -> input.copyTo(output) }
         }
         try {
@@ -29,7 +29,7 @@ internal object XlsxReferenceImporter {
             val parsed = parse(temp, sourceKey)
             var options = parsed[sourceKey].orEmpty()
             if (listKey == "typeFault") options = options.filter { it.name.contains("fault", true) }
-            require(options.isNotEmpty()) { "فهرست مربوط به این بخش در فایل پیدا نشد. نام شیت و ستون‌های فایل را بررسی کن." }
+            require(options.isNotEmpty()) { tr("فهرست مربوط به این بخش در فایل پیدا نشد. نام شیت و ستون‌های فایل را بررسی کن.") }
             val target = File(context.filesDir, "fieldix_reference_" + listKey + ".xlsx")
             temp.copyTo(target, overwrite = true)
             return Result(target.name, mapOf(listKey to options))
@@ -68,8 +68,8 @@ internal object XlsxReferenceImporter {
                 zip.closeEntry()
             }
         }
-        val workbook = entries["xl/workbook.xml"] ?: error("ساختار فایل XLSX معتبر نیست.")
-        val rels = entries["xl/_rels/workbook.xml.rels"] ?: error("فهرست شیت‌های Excel پیدا نشد.")
+        val workbook = entries["xl/workbook.xml"] ?: error(tr("ساختار فایل XLSX معتبر نیست."))
+        val rels = entries["xl/_rels/workbook.xml.rels"] ?: error(tr("فهرست شیت‌های Excel پیدا نشد."))
         val relationships = linkedMapOf<String, String>()
         xml(rels) { parser ->
             if (parser.eventType == XmlPullParser.START_TAG && parser.name == "Relationship") {
