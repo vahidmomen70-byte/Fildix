@@ -1,5 +1,8 @@
 package com.fieldix.app.data
 
+import com.fieldix.app.tr
+import com.fieldix.app.activeLanguage
+
 import android.content.Context
 import android.net.Uri
 import jxl.Workbook
@@ -14,7 +17,7 @@ import jxl.write.WritableWorkbook
  */
 suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri) {
     val output = context.contentResolver.openOutputStream(destination)
-        ?: throw IllegalStateException("امکان ایجاد فایل خروجی وجود ندارد.")
+        ?: throw IllegalStateException(tr("امکان ایجاد فایل خروجی وجود ندارد."))
     var workbook: WritableWorkbook? = null
     try {
         val settings = WorkbookSettings().apply { setEncoding("UTF-8") }

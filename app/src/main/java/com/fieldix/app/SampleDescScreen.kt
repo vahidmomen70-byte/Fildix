@@ -46,11 +46,11 @@ internal fun SampleDescScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("SMP & DESC", color = SampleGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text("بازگشت") }
+            TextButton(onClick = onBack) { Text(tr("بازگشت")) }
         }
-        Text("ثبت نمونه و توضیحات مرتبط با نقطه برداشت", color = Color.LightGray, fontSize = 13.sp)
+        Text(tr("ثبت نمونه و توضیحات مرتبط با نقطه برداشت"), color = Color.LightGray, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
-        if (pointNumbers.isEmpty()) Text("برای ثبت نمونه، ابتدا یک نقطه در بخش WP & CS ثبت کنید.", color = SampleGreen)
+        if (pointNumbers.isEmpty()) Text(tr("برای ثبت نمونه، ابتدا یک نقطه در بخش WP & CS ثبت کنید."), color = SampleGreen)
 
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             item {
@@ -78,12 +78,12 @@ internal fun SampleDescScreen(
                         }
                     }
                 }
-                Text("کدهای ثبت‌شده قبلی به‌عنوان پیشنهاد نمایش داده می‌شوند؛ ورود کد جدید نیز مجاز است.", color = Color.LightGray, fontSize = 11.sp)
+                Text(tr("کدهای ثبت‌شده قبلی به‌عنوان پیشنهاد نمایش داده می‌شوند؛ ورود کد جدید نیز مجاز است."), color = Color.LightGray, fontSize = 11.sp)
                 OutlinedTextField(
                     value = analysisType, onValueChange = { analysisType = it },
                     label = { Text("Anlz_Typ") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
-                Text("این فیلد کاملاً دستی است و از فهرست مرجع استفاده نمی‌کند.", color = Color.LightGray, fontSize = 11.sp)
+                Text(tr("این فیلد کاملاً دستی است و از فهرست مرجع استفاده نمی‌کند."), color = Color.LightGray, fontSize = 11.sp)
 
                 ExposedDropdownMenuBox(expanded = propertyExpanded, onExpandedChange = { propertyExpanded = !propertyExpanded }) {
                     OutlinedTextField(
@@ -102,7 +102,7 @@ internal fun SampleDescScreen(
                 OutlinedTextField(
                     value = waypoint.trim().toIntOrNull()?.toString()?.padStart(3, '0') ?: "",
                     onValueChange = {}, readOnly = true,
-                    label = { Text("Pic_Num (خودکار از WPT_NO)") },
+                    label = { Text(tr("Pic_Num (خودکار از WPT_NO)")) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
                 OutlinedTextField(
@@ -115,9 +115,9 @@ internal fun SampleDescScreen(
                         val normalized = waypoint.toIntOrNull()?.toString()?.padStart(3, '0')
                         when {
                             normalized == null || pointNumbers.lastOrNull()?.toIntOrNull()?.toString()?.padStart(3, '0') != normalized ->
-                                message = "WPT_NO باید با شماره نقطه فعال یکسان باشد."
-                            sampleId.isBlank() -> message = "Sample ID را وارد کنید."
-                            property !in listOf("BH", "TR") -> message = "Prop_BH/TR فقط می‌تواند BH یا TR باشد."
+                                message = tr("WPT_NO باید با شماره نقطه فعال یکسان باشد.")
+                            sampleId.isBlank() -> message = tr("Sample ID را وارد کنید.")
+                            property !in listOf("BH", "TR") -> message = tr("Prop_BH/TR فقط می‌تواند BH یا TR باشد.")
                             else -> {
                                 val record = SampleDescEntity(
                                     waypointNo = normalized,
@@ -135,10 +135,10 @@ internal fun SampleDescScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(), enabled = pointNumbers.isNotEmpty()
-                ) { Text("افزودن نمونه به پیش‌نویس نقطه") }
+                ) { Text(tr("افزودن نمونه به پیش‌نویس نقطه")) }
                 if (message.isNotBlank()) Text(message, color = SampleGreen, fontSize = 12.sp)
                 Spacer(Modifier.height(10.dp))
-                Text("سوابق ثبت‌شده", color = SampleGreen, fontWeight = FontWeight.SemiBold)
+                Text(tr("سوابق ثبت‌شده"), color = SampleGreen, fontWeight = FontWeight.SemiBold)
             }
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = SampleCard), shape = RoundedCornerShape(12.dp)) {

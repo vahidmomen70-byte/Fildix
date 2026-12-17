@@ -1,5 +1,8 @@
 package com.fieldix.app.licensing
 
+import com.fieldix.app.tr
+import com.fieldix.app.activeLanguage
+
 import android.content.Context
 import android.util.Base64
 import android.provider.Settings
@@ -70,16 +73,16 @@ QtbdQ4F18KqJVW0obqFb5gXWGC0u2V8QssPBC8+avNNLAgMBAAE=
     fun activate(context: Context, rawCode: String): String? {
         val code = rawCode.trim()
         if (verify(context, code) == null) {
-            return "کد لایسنس معتبر نیست، برای این دستگاه صادر نشده یا اعتبار آن پایان یافته است."
+            return tr("کد لایسنس معتبر نیست، برای این دستگاه صادر نشده یا اعتبار آن پایان یافته است.")
         }
         if (LICENSE_SERVER_URL.isNotBlank()) {
             val reply = try {
                 postActivation(code, getDeviceId(context))
             } catch (_: Exception) {
-                return "برای فعال‌سازی اولیه به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید."
+                return tr("برای فعال‌سازی اولیه به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
             }
             if (!reply.optBoolean("ok", false)) {
-                return reply.optString("message", "فعال‌سازی توسط سرور رد شد.")
+                return reply.optString("message", tr("فعال‌سازی توسط سرور رد شد."))
             }
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -123,7 +126,7 @@ QtbdQ4F18KqJVW0obqFb5gXWGC0u2V8QssPBC8+avNNLAgMBAAE=
                     licenseId = payload.optString("licenseId"),
                     edition = payload.optString("edition", "Standard"),
                     expiresAt = payload.optLong("expiresAt", 0L),
-                    message = "لایسنس با موفقیت تأیید شده است.",
+                    message = tr("لایسنس با موفقیت تأیید شده است."),
                     canCollect = true
                 )
             }
@@ -143,7 +146,7 @@ QtbdQ4F18KqJVW0obqFb5gXWGC0u2V8QssPBC8+avNNLAgMBAAE=
 
         return LicenseStatus(
             isValid = false,
-            message = "دوره آزمایشی ۱۴ روزه پایان یافته است. برای ادامه برداشت، لایسنس را فعال کنید. اطلاعات قبلی و خروجی Excel همچنان در دسترس هستند.",
+            message = tr("دوره آزمایشی ۱۴ روزه پایان یافته است. برای ادامه برداشت، لایسنس را فعال کنید. اطلاعات قبلی و خروجی Excel همچنان در دسترس هستند."),
             trialEndsAt = trialEnd,
             canCollect = false
         )

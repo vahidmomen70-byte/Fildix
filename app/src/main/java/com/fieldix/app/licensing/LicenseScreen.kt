@@ -1,5 +1,8 @@
 package com.fieldix.app.licensing
 
+import com.fieldix.app.tr
+import com.fieldix.app.activeLanguage
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -60,7 +63,7 @@ fun LicenseScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("لایسنس FIELDIX", color = LicenseGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(tr("لایسنس FIELDIX"), color = LicenseGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
         // Status card
         Card(
@@ -77,9 +80,9 @@ fun LicenseScreen(
                     Spacer(Modifier.width(10.dp))
                     Text(
                         when {
-                            status.isValid -> "فعال"
-                            status.isTrial -> "دوره آزمایشی"
-                            else -> "نیازمند فعال‌سازی"
+                            status.isValid -> tr("فعال")
+                            status.isTrial -> tr("دوره آزمایشی")
+                            else -> tr("نیازمند فعال‌سازی")
                         },
                         color = if (status.isValid) LicenseGreen else LicenseWarn,
                         fontWeight = FontWeight.Bold,
@@ -88,14 +91,14 @@ fun LicenseScreen(
                 }
                 Text(status.message, color = LicenseText, fontSize = 13.sp)
                 if (status.isTrial) {
-                    LicenseRow("پایان دوره آزمایشی", java.text.DateFormat.getDateInstance().format(java.util.Date(status.trialEndsAt)))
+                    LicenseRow(tr("پایان دوره آزمایشی"), java.text.DateFormat.getDateInstance().format(java.util.Date(status.trialEndsAt)))
                 }
                 if (status.isValid) {
-                    LicenseRow("شناسه لایسنس", status.licenseId)
-                    LicenseRow("ویرایش", status.edition)
+                    LicenseRow(tr("شناسه لایسنس"), status.licenseId)
+                    LicenseRow(tr("ویرایش"), status.edition)
                     LicenseRow(
-                        "اعتبار",
-                        if (status.expiresAt == 0L) "دائمی"
+                        tr("اعتبار"),
+                        if (status.expiresAt == 0L) tr("دائمی")
                         else java.text.DateFormat.getDateInstance().format(java.util.Date(status.expiresAt))
                     )
                 }
@@ -108,8 +111,8 @@ fun LicenseScreen(
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("شناسه این دستگاه", color = LicenseText, fontWeight = FontWeight.SemiBold)
-                Text("این شناسه را برای صدور کد به مالک نرم‌افزار بدهید.", color = LicenseMuted, fontSize = 12.sp)
+                Text(tr("شناسه این دستگاه"), color = LicenseText, fontWeight = FontWeight.SemiBold)
+                Text(tr("این شناسه را برای صدور کد به مالک نرم‌افزار بدهید."), color = LicenseMuted, fontSize = 12.sp)
                 Surface(
                     color = LicenseSurfaceSoft,
                     shape = RoundedCornerShape(10.dp),
@@ -120,7 +123,7 @@ fun LicenseScreen(
                             Text(deviceId.ifBlank { "..." }, color = LicenseGreen, fontSize = 12.sp)
                         }
                         IconButton(onClick = { clipboard.setText(AnnotatedString(deviceId)) }, enabled = deviceId.isNotBlank()) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = "کپی", tint = LicenseGreen)
+                            Icon(Icons.Filled.ContentCopy, contentDescription = tr("کپی"), tint = LicenseGreen)
                         }
                     }
                 }
@@ -133,7 +136,7 @@ fun LicenseScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    "این دستگاه قبلاً فعال شده است. کد جدیدی لازم نیست.",
+                    tr("این دستگاه قبلاً فعال شده است. کد جدیدی لازم نیست."),
                     color = LicenseMuted,
                     fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth().padding(18.dp)
@@ -149,8 +152,8 @@ fun LicenseScreen(
                         value = code,
                         onValueChange = { code = it; feedback = "" },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("کد لایسنس") },
-                        placeholder = { Text("کد دریافتی را وارد کنید") },
+                        label = { Text(tr("کد لایسنس")) },
+                        placeholder = { Text(tr("کد دریافتی را وارد کنید")) },
                         minLines = 3,
                         shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
@@ -166,26 +169,26 @@ fun LicenseScreen(
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) { onActivate(code) }
                                 busy = false
-                                feedback = result ?: "لایسنس با موفقیت فعال شد."
+                                feedback = result ?: tr("لایسنس با موفقیت فعال شد.")
                             }
                         },
                         enabled = code.isNotBlank() && !busy,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("فعال‌سازی", fontWeight = FontWeight.Bold) }
+                    ) { Text(tr("فعال‌سازی"), fontWeight = FontWeight.Bold) }
                     if (feedback.isNotBlank()) Text(feedback, color = LicenseGreen, fontSize = 13.sp)
                 }
             }
         }
 
         Text(
-            "فعال‌سازی بدون اینترنت انجام می‌شود. هر کد فقط برای شناسه همین دستگاه معتبر است.",
+            tr("فعال‌سازی بدون اینترنت انجام می‌شود. هر کد فقط برای شناسه همین دستگاه معتبر است."),
             color = LicenseMuted,
             fontSize = 12.sp
         )
 
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-            Text("بازگشت", color = LicenseText)
+            Text(tr("بازگشت"), color = LicenseText)
         }
     }
 }

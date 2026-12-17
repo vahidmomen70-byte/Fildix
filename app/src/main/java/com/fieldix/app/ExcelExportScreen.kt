@@ -41,10 +41,10 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             scope.launch {
                 busy = true
                 isError = false
-                status = "در حال تهیه فایل Excel..."
+                status = tr("در حال تهیه فایل Excel...")
                 try {
                     withContext(Dispatchers.IO) { exportFieldixXls(context, dao, uri) }
-                    status = "فایل Excel با موفقیت ذخیره شد."
+                    status = tr("فایل Excel با موفقیت ذخیره شد.")
                 } catch (error: Exception) {
                     isError = true
                     status = "تهیه خروجی ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
@@ -65,9 +65,9 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("خروجی Excel", style = MaterialTheme.typography.headlineSmall, color = colors.onBackground, fontWeight = FontWeight.SemiBold)
+            Text(tr("خروجی Excel"), style = MaterialTheme.typography.headlineSmall, color = colors.onBackground, fontWeight = FontWeight.SemiBold)
             Text(
-                "یک فایل Excel (.xls) با تمام نقاط و اطلاعات شش بخش فرم ساخته می‌شود. داده‌ها فقط خوانده می‌شوند.",
+                tr("یک فایل Excel (.xls) با تمام نقاط و اطلاعات شش بخش فرم ساخته می‌شود. داده‌ها فقط خوانده می‌شوند."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant
             )
@@ -78,11 +78,11 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ExportInfoRow("نام فایل", fileName)
+                ExportInfoRow(tr("نام فایل"), fileName)
                 HorizontalDivider(color = colors.outlineVariant)
-                ExportInfoRow("تعداد نقاط", pointCount?.toString() ?: "...")
+                ExportInfoRow(tr("تعداد نقاط"), pointCount?.toString() ?: "...")
                 HorizontalDivider(color = colors.outlineVariant)
-                ExportInfoRow("نام شیت", "FIELDIX")
+                ExportInfoRow(tr("نام شیت"), "FIELDIX")
             }
         }
 
@@ -91,9 +91,9 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ترتیب ستون‌ها", style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+                Text(tr("ترتیب ستون‌ها"), style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "ستون‌ها مطابق ترتیب بخش‌های فرم هستند: نقطه، سنگ‌شناسی، کانی‌سازی و دگرسانی، ساختار، گسل، نمونه و توضیحات، گمانه. شناسه‌های FID و Id در ابتدای فایل قرار دارند.",
+                    tr("ستون‌ها مطابق ترتیب بخش‌های فرم هستند: نقطه، سنگ‌شناسی، کانی‌سازی و دگرسانی، ساختار، گسل، نمونه و توضیحات، گمانه. شناسه‌های FID و Id در ابتدای فایل قرار دارند."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant
                 )
@@ -108,7 +108,7 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
         ) {
             Icon(Icons.Filled.Download, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(if (busy) "در حال آماده‌سازی..." else "ذخیره فایل Excel", fontWeight = FontWeight.SemiBold)
+            Text(if (busy) tr("در حال آماده‌سازی...") else tr("ذخیره فایل Excel"), fontWeight = FontWeight.SemiBold)
         }
 
         status?.let {
@@ -123,7 +123,7 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             onClick = onBack,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp)
-        ) { Text("بازگشت") }
+        ) { Text(tr("بازگشت")) }
     }
 }
 
