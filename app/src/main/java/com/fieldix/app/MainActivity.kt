@@ -2309,7 +2309,7 @@ private fun toWgs84Utm(latitude: Double, longitude: Double): UtmCoordinate {
     return UtmCoordinate(easting, northing, zone, hemisphere)
 }
 
-private fun todayJalali(): String {
+internal fun todayJalali(): String {
     val c = Calendar.getInstance()
     val gy = c.get(Calendar.YEAR)
     val gm = c.get(Calendar.MONTH) + 1
