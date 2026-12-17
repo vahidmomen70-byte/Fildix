@@ -94,7 +94,6 @@ private val MenuText: Color get() = when (activeThemeKey) { "light" -> Color(0xF
 private val SecondaryText: Color get() = when (activeThemeKey) { "dark" -> Color(0xFFB0BEC5); "pinterest" -> Color(0xFF767676); else -> Color(0xFF5C7180) }
 /** Muted text drawn directly on the screen background (not inside a card). */
 private val SubtleText: Color get() = MenuText.copy(alpha = 0.72f)
-private fun tr(fa: String, en: String): String = if (activeLanguage == "en") en else fa
 private const val PREFS = "fieldix_local_data"
 private const val PREF_DEFAULT_GEOLOGIST = "default_geologist"
 private const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
