@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 /** UI language: "fa" (default) or "en". Read by [tr] and by composables that observe it. */
 internal var activeLanguage by mutableStateOf("fa")
 
+/** Two-argument form: explicit Persian and English texts. */
+internal fun tr(fa: String, en: String): String = if (activeLanguage == "en") en else fa
+
 /** Returns the English text for a Persian UI string when English is selected; otherwise the original. */
 internal fun tr(fa: String): String =
     if (activeLanguage == "en") EN_STRINGS[fa] ?: fa else fa
