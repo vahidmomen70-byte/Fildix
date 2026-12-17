@@ -93,7 +93,7 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ترتیب ستون‌ها", style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "ستون‌ها مطابق ترتیب بخش‌های فرم هستند: نقطه، سنگ‌شناسی، کانی‌سازی و دگرسانی، ساختار، گسل، نمونه و توضیحات، گمانه. شناسه‌های FID و Id در انتهای فایل قرار دارند.",
+                    "ستون‌ها مطابق ترتیب بخش‌های فرم هستند: نقطه، سنگ‌شناسی، کانی‌سازی و دگرسانی، ساختار، گسل، نمونه و توضیحات، گمانه. شناسه‌های FID و Id در ابتدای فایل قرار دارند.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant
                 )
