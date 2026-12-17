@@ -44,3 +44,16 @@ python tools/issue_license.py --private-key /secure/path/FIELDIX_PRIVATE_SIGNING
 - شناسه دستگاه بر پایه Android ANDROID_ID با محدوده برنامه ساخته می‌شود؛ بازنشانی کارخانه، تغییر پروفایل اندروید یا تغییر هویت امضای برنامه ممکن است به صدور لایسنس جایگزین نیاز داشته باشد.
 - لایسنس مدت‌دار آفلاین به ساعت دستگاه متکی است؛ ابطال از راه دور و مقابله قطعی با تغییر ساعت در این معماری وجود ندارد.
 - کلید خصوصی این پروژه با کلید عمومی فعلی تعبیه‌شده در FIELDIX متناظر است. هرگز فایل کلید خصوصی یا عبارت عبور آن را در GitHub بارگذاری نکنید.
+
+## Plans (monthly, quarterly, yearly)
+Use `--plan` to issue a code with a standard validity period:
+
+```
+python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan monthly
+python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan quarterly
+python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan yearly
+```
+
+- monthly = 30 days, quarterly = 90 days, yearly = 365 days.
+- The edition label is set automatically (Monthly, Quarterly, Yearly).
+- The user sends their device ID (shown on the license screen) and the plan they want; you issue the code.

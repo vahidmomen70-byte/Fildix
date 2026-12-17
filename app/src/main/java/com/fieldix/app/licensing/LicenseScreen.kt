@@ -96,6 +96,10 @@ fun LicenseScreen(
                 if (status.isValid) {
                     LicenseRow(tr("شناسه لایسنس"), status.licenseId)
                     LicenseRow(tr("ویرایش"), status.edition)
+                    if (status.expiresAt != 0L) {
+                        val daysLeft = ((status.expiresAt - System.currentTimeMillis()) / (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
+                        LicenseRow(tr("روزهای باقی‌مانده", "Days remaining"), daysLeft.toString())
+                    }
                     LicenseRow(
                         tr("اعتبار"),
                         if (status.expiresAt == 0L) tr("دائمی")
