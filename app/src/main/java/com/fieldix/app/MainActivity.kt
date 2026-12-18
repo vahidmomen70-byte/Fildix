@@ -83,15 +83,46 @@ import com.fieldix.app.data.migrateLegacyFieldData
 import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
 
-private var activeThemeKey by mutableStateOf("ocean")
-private val Navy: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); "pinterest" -> Color(0xFFFFFFFF); else -> Color(0xFF102A43) }
-private val CardSurface: Color get() = when (activeThemeKey) { "light" -> Color.White; "dark" -> Color(0xFF202D38); "pinterest" -> Color(0xFFF5F5F5); else -> Color.White }
-private val MenuCardSurface: Color get() = when (activeThemeKey) { "light" -> Color(0xFFE2EDF4); "dark" -> Color(0xFF263746); "pinterest" -> Color(0xFFFDE7EB); else -> Color(0xFF1D4966) }
-private val MineralGreen: Color get() = when (activeThemeKey) { "light" -> Color(0xFF087F8C); "dark" -> Color(0xFF8ED7B5); "pinterest" -> Color(0xFFE60023); else -> Color(0xFF36A6A6) }
-private val FormBackground: Color get() = when (activeThemeKey) { "light" -> Color(0xFFF3F7FA); "dark" -> Color(0xFF101820); "pinterest" -> Color(0xFFFFFFFF); else -> Color(0xFFF0F6F7) }
-private val LightText: Color get() = when (activeThemeKey) { "dark" -> Color(0xFFF2F5F7); "pinterest" -> Color(0xFF111111); else -> Color(0xFF102A43) }
-private val MenuText: Color get() = when (activeThemeKey) { "light" -> Color(0xFF102A43); "pinterest" -> Color(0xFF111111); else -> Color(0xFFF0F6F7) }
-private val SecondaryText: Color get() = when (activeThemeKey) { "dark" -> Color(0xFFB0BEC5); "pinterest" -> Color(0xFF767676); else -> Color(0xFF5C7180) }
+private var activeThemeKey by mutableStateOf("desert")
+
+/** One complete palette for a theme. */
+private data class ThemePalette(
+    val isDark: Boolean,
+    val navy: Color,      // screen background
+    val card: Color,      // card surface
+    val menuCard: Color,  // selected card
+    val accent: Color,    // buttons, title, active marks
+    val formBg: Color,    // form background
+    val text: Color,      // text on the screen background
+    val menuText: Color,  // text on a selected card
+    val secondary: Color, // helper text
+)
+
+private fun argb(hex: Long): Color = Color(hex)
+
+/** The ten themes. Surreal variants use a solid colour here; their gradients are approximated. */
+private val THEMES: Map<String, ThemePalette> = mapOf(
+    "desert" to ThemePalette(false, argb(0xFFF6EFE4), argb(0xFFFFFDF8), argb(0xFFEBDCC6), argb(0xFF8B5E3C), argb(0xFFF6EFE4), argb(0xFF3A2A1E), argb(0xFF3A2A1E), argb(0xFF8A7360)),
+    "slate" to ThemePalette(false, argb(0xFFEEF1F4), argb(0xFFFFFFFF), argb(0xFFD5DEE6), argb(0xFF2F4858), argb(0xFFEEF1F4), argb(0xFF1B2A36), argb(0xFF1B2A36), argb(0xFF6B7C8A)),
+    "forest" to ThemePalette(false, argb(0xFFF1F6EE), argb(0xFFFFFFFF), argb(0xFFDCE9D5), argb(0xFF4A6B3A), argb(0xFFF1F6EE), argb(0xFF1F2E1A), argb(0xFF1F2E1A), argb(0xFF6A7A62)),
+    "amber" to ThemePalette(true, argb(0xFF1B1410), argb(0xFF2A201A), argb(0xFF4A3A2C), argb(0xFFE0A030), argb(0xFF1B1410), argb(0xFFF5EBDD), argb(0xFFF5EBDD), argb(0xFFA8957F)),
+    "mist" to ThemePalette(false, argb(0xFFEEF3F6), argb(0xFFFFFFFF), argb(0xFFD4E2EA), argb(0xFF5B8FA8), argb(0xFFEEF3F6), argb(0xFF1E2B33), argb(0xFF1E2B33), argb(0xFF71828C)),
+    "s_desert" to ThemePalette(false, argb(0xFFFFE7C7), argb(0xFFFFFBF5), argb(0xFFF9C6E0), argb(0xFFE94B8A), argb(0xFFFFE7C7), argb(0xFF4A1E3C), argb(0xFF4A1E3C), argb(0xFF9A5B7E)),
+    "s_slate" to ThemePalette(true, argb(0xFF0F1B2D), argb(0xFF1A2A40), argb(0xFF3B1F5C), argb(0xFF00C2A8), argb(0xFF0F1B2D), argb(0xFFE6F1FF), argb(0xFFE6F1FF), argb(0xFF8FA7C7)),
+    "s_forest" to ThemePalette(false, argb(0xFFE0F7EC), argb(0xFFFFFFFF), argb(0xFFD4E8FF), argb(0xFF2E9E6A), argb(0xFFE0F7EC), argb(0xFF173B2A), argb(0xFF173B2A), argb(0xFF5C7A6B)),
+    "s_amber" to ThemePalette(true, argb(0xFF2B0B3A), argb(0xFF3D1A3F), argb(0xFF7A1F3D), argb(0xFFFFB347), argb(0xFF2B0B3A), argb(0xFFFFF1E0), argb(0xFFFFF1E0), argb(0xFFFFC9A3)),
+    "s_mist" to ThemePalette(false, argb(0xFFDDE7FF), argb(0xFFFFFFFF), argb(0xFFF5D9FF), argb(0xFF4F6BED), argb(0xFFDDE7FF), argb(0xFF1F2A44), argb(0xFF1F2A44), argb(0xFF667391)),
+)
+private val DEFAULT_THEME = "desert"
+private fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
+private val Navy: Color get() = pal().navy
+private val CardSurface: Color get() = pal().card
+private val MenuCardSurface: Color get() = pal().menuCard
+private val MineralGreen: Color get() = pal().accent
+private val FormBackground: Color get() = pal().formBg
+private val LightText: Color get() = pal().text
+private val MenuText: Color get() = pal().menuText
+private val SecondaryText: Color get() = pal().secondary
 /** Muted text drawn directly on the screen background (not inside a card). */
 private val SubtleText: Color get() = MenuText.copy(alpha = 0.72f)
 private const val PREFS = "fieldix_local_data"
@@ -109,7 +140,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val scheme = if (activeThemeKey == "dark") darkColorScheme(
+            val scheme = if (pal().isDark) darkColorScheme(
                 primary = MineralGreen, onPrimary = Color(0xFF102A43),
                 secondary = Color(0xFF4D7188), onSecondary = Color.White,
                 background = FormBackground, onBackground = LightText,
@@ -256,7 +287,7 @@ private fun FieldixApp() {
     var selected by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", "ocean") ?: "ocean") }
+    var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME) }
     var fontScale by rememberSaveable { mutableFloatStateOf(settingsPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)) }
     SideEffect { activeThemeKey = selectedTheme }
     LaunchedEffect(Unit) { activeLanguage = settingsPrefs.getString(PREF_LANGUAGE, "fa") ?: "fa" }
@@ -2384,12 +2415,12 @@ private fun SettingsScreen(
             BackChip(onBack)
         }
         SectionLabel(tr("حالت نمایش"))
-        listOf("light" to tr("روشن"), "dark" to tr("تیره"), "pinterest" to tr("پینترست"), "ocean" to tr("آبی–فیروزه‌ای")).forEach { (key, title) ->
+        listOf("desert" to tr("صحرایی"), "slate" to tr("سنگ"), "forest" to tr("جنگل"), "amber" to tr("شب‌تاب"), "mist" to tr("مه"), "s_desert" to tr("صحرایی سوررئال"), "s_slate" to tr("سنگ سوررئال"), "s_forest" to tr("جنگل سوررئال"), "s_amber" to tr("شب‌تاب سوررئال"), "s_mist" to tr("مه سوررئال")).forEach { (key, title) ->
             Card(Modifier.fillMaxWidth().clickable { onThemeChange(key) },
                 colors = CardDefaults.cardColors(containerColor = if (selectedTheme == key) MenuCardSurface else CardSurface)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = selectedTheme == key, onClick = { onThemeChange(key) })
-                    Text(title, color = if (selectedTheme == key && selectedTheme != "light") MenuText else LightText)
+                    Text(title, color = if (selectedTheme == key) MenuText else LightText)
                 }
             }
         }
