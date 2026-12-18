@@ -51,9 +51,10 @@ Use `--plan` to issue a code with a standard validity period:
 ```
 python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan monthly
 python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan quarterly
+python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan semiannual
 python3 tools/issue_license.py --private-key /secure/FIELDIX_PRIVATE_SIGNING_KEY.pem --device-id <DEVICE_ID> --plan yearly
 ```
 
 - monthly = 30 days, quarterly = 90 days, yearly = 365 days.
-- The edition label is set automatically (Monthly, Quarterly, Yearly).
+- The edition label is set automatically (Monthly, Quarterly, Semiannual, Yearly).
 - The user sends their device ID (shown on the license screen) and the plan they want; you issue the code.
