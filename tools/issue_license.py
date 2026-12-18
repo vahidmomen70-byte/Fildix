@@ -12,8 +12,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 
-PLAN_DAYS = {"monthly": 30, "quarterly": 90, "yearly": 365}
-PLAN_LABELS = {"monthly": "Monthly", "quarterly": "Quarterly", "yearly": "Yearly"}
+PLAN_DAYS = {"monthly": 30, "quarterly": 90, "semiannual": 180, "yearly": 365}
+PLAN_LABELS = {"monthly": "Monthly", "quarterly": "Quarterly", "semiannual": "Semiannual", "yearly": "Yearly"}
 
 
 def b64url(data: bytes) -> str:
@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--edition", default="Standard", help="License edition label")
     parser.add_argument("--license-id", default=None, help="Optional license ID")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--plan", choices=sorted(PLAN_DAYS), help="Preset plan: monthly (30 days), quarterly (90 days), yearly (365 days)")
+    group.add_argument("--plan", choices=sorted(PLAN_DAYS), help="Preset plan: monthly (30 days), quarterly (90 days), semiannual (180 days), yearly (365 days)")
     group.add_argument("--expires-days", type=int, help="Validity duration in days")
     group.add_argument("--perpetual", action="store_true", help="Issue a perpetual license")
     args = parser.parse_args()
