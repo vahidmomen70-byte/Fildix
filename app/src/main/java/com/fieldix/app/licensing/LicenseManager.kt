@@ -31,7 +31,7 @@ object LicenseManager {
     private const val LICENSE_KEY = "signed_license"
     private const val DEVICE_KEY = "installation_device_id"
     private const val TRIAL_START_KEY = "trial_started_at"
-    private const val TRIAL_DAYS = 14L
+    private const val TRIAL_DAYS = 7L
     private const val DAY_MS = 24L * 60L * 60L * 1000L
     // Activation server endpoint (server/license-worker). Leave blank to use offline activation only.
     private const val LICENSE_SERVER_URL = ""
