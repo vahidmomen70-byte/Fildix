@@ -1,5 +1,7 @@
 package com.fieldix.app
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
@@ -169,10 +171,26 @@ class MainActivity : ComponentActivity() {
                     large = RoundedCornerShape(20.dp)
                 )
             ) {
-                Box(Modifier.fillMaxSize().background(Navy)) {
+                Box(Modifier.fillMaxSize()) {
+                    StrataBackground()
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { FieldixApp() }
                 }
             }
+        }
+    }
+}
+
+/** Minimal geology motif: faint bedding lines behind every screen, tinted by the theme accent. */
+@Composable
+private fun StrataBackground() {
+    val bedding = MineralGreen.copy(alpha = 0.07f)
+    Canvas(Modifier.fillMaxSize()) {
+        val step = 28.dp.toPx()
+        val stroke = 1.dp.toPx()
+        var y = step
+        while (y < size.height) {
+            drawLine(bedding, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
+            y += step
         }
     }
 }
@@ -655,7 +673,7 @@ private fun HomeScreen(
     draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -753,7 +771,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
     var message by remember { mutableStateOf("") }
 
     Column(
-        Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)
+        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("WP & CS", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
@@ -871,7 +889,7 @@ private fun LithologyScreen(
     var contact by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Lithology", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -953,7 +971,7 @@ private fun FaultScreen(
         return n.toString().padStart(width, '0')
     }
 
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Fault", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -1041,7 +1059,7 @@ private fun StructuralScreen(
     fun decimal(raw: String): Boolean =
         raw.isBlank() || raw.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0.0 } == true
 
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Structural", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -1124,7 +1142,7 @@ private fun MinAltScreen(
     var altStrong by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("MIN & ALT", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -1439,7 +1457,7 @@ private fun UnifiedPointEntryScreen(
         autoGpsIfEnabled()
     }
 
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -1940,7 +1958,7 @@ private fun RecordedPointsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Navy).padding(18.dp)) {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("نقاط ثبت‌شده", "Recorded points"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -2011,7 +2029,7 @@ private fun UnifiedPointDetailsScreen(
     onEdit: () -> Unit,
     onDeletePoint: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("جزئیات نقطه ${record.wptNo}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -2102,7 +2120,7 @@ private fun PointDetailsScreen(
     onDeleteFault: (Long) -> Unit,
     onDeleteSample: (Long) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().background(Navy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("جزئیات نقطه ${point.number}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -2489,7 +2507,7 @@ private fun SettingsScreen(
     )
     val languageOptions = listOf("fa" to tr("فارسی"), "en" to "English")
 
-    Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("تنظیمات FIELDIX"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -2636,7 +2654,7 @@ private fun SettingsScreen(
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(Navy).padding(24.dp),
+        Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text("FIELDIX", color = MineralGreen, fontSize = 32.sp, fontWeight = FontWeight.Bold)
@@ -2665,7 +2683,7 @@ private fun AboutRow(label: String, value: String) {
 
 @Composable
 private fun PlaceholderScreen(title: String, detail: String, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Navy).padding(24.dp)) {
+    Column(Modifier.fillMaxSize().padding(24.dp)) {
         Text(title, color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(18.dp))
         Text(detail, color = LightText, fontSize = 15.sp)
