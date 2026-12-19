@@ -177,13 +177,15 @@ async function handleAdmin(request, env, url) {
     const password = String(body.password || "");
     if (password.length < 8) return json({ ok: false, message: "رمز باید حداقل ۸ کاراکتر باشد." }, 400);
     const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const exists = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
+    if (exists) return json({ ok: false, message: "این ایمیل قبلاً ثبت شده است." }, 409);
     const hash = await hashPassword(password);
     try {
       await env.DB.prepare(
         "INSERT INTO accounts (id, email, password_hash, plan, expires_at, disabled, failed_logins, locked_until, created_at) VALUES (?, ?, ?, NULL, 0, 0, 0, 0, ?)"
       ).bind(id, email, hash, now).run();
-    } catch {
-      return json({ ok: false, message: "این ایمیل قبلاً ثبت شده است." }, 409);
+    } catch (err) {
+      return json({ ok: false, message: "خطای دیتابیس: " + String(err && err.message ? err.message : err) }, 500);
     }
     return json({ ok: true });
   }
