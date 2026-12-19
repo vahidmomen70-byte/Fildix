@@ -1321,6 +1321,7 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(10.dp))
             .border(1.dp, MineralGreen.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
     ) {
