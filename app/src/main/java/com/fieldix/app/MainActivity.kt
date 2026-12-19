@@ -2,7 +2,6 @@ package com.fieldix.app
 
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -663,7 +662,7 @@ private fun HomeTile(title: String, icon: ImageVector, accent: Color, modifier: 
                 Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(accent),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(Modifier.matchParentSize()) {
+                Canvas(Modifier.fillMaxSize()) {
                     val step = size.height / 4f
                     var y = step
                     while (y < size.height) {
