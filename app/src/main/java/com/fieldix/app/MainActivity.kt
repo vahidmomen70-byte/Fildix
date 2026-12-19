@@ -1,5 +1,7 @@
 package com.fieldix.app
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -620,6 +622,58 @@ private fun BackChip(onBack: () -> Unit) {
     }
 }
 
+/** Faint topographic contour arcs in the top-right corner. */
+@Composable
+private fun ContourArcs(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val cx = size.width * 0.85f
+        val cy = size.height * 0.15f
+        var r = size.height * 0.18f
+        repeat(4) { i ->
+            drawCircle(color, radius = r, center = Offset(cx, cy), alpha = 1f - i * 0.18f, style = Stroke(width = 1.dp.toPx()))
+            r += size.height * 0.22f
+        }
+    }
+}
+
+/** Sandstone-like stippling: small dots in a staggered grid. */
+@Composable
+private fun GrainDots(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val step = 8.dp.toPx()
+        val radius = 0.8.dp.toPx()
+        var y = step / 2f
+        var row = 0
+        while (y < size.height) {
+            var x = (if (row % 2 == 0) 0f else step / 2f) + step / 2f
+            while (x < size.width) {
+                drawCircle(color, radius = radius, center = Offset(x, y))
+                x += step
+            }
+            y += step
+            row++
+        }
+    }
+}
+
+/** Zigzag fault trace, used as a divider. */
+@Composable
+private fun FaultLine(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val step = 10.dp.toPx()
+        val path = Path()
+        path.moveTo(0f, size.height / 2f)
+        var x = 0f
+        var up = true
+        while (x < size.width) {
+            x += step
+            path.lineTo(x, if (up) size.height * 0.1f else size.height * 0.9f)
+            up = !up
+        }
+        drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
+    }
+}
+
 /** Three stacked sediment layers, fading downward. Used as a geology accent. */
 @Composable
 private fun StrataBar(color: Color, modifier: Modifier = Modifier) {
@@ -638,6 +692,8 @@ private fun SectionLabel(text: String) {
         StrataBar(MineralGreen, Modifier.width(6.dp).height(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, color = MenuText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(10.dp))
+        FaultLine(MineralGreen.copy(alpha = 0.35f), Modifier.weight(1f).height(10.dp))
     }
 }
 
@@ -653,7 +709,10 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
     ) {
         Column(Modifier.fillMaxWidth()) {
             StrataBar(MineralGreen.copy(alpha = 0.5f), Modifier.fillMaxWidth().height(6.dp))
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            Box(Modifier.fillMaxWidth()) {
+                GrainDots(MineralGreen.copy(alpha = 0.10f), Modifier.fillMaxSize())
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            }
         }
     }
 }
@@ -667,6 +726,8 @@ private fun HomeTile(title: String, icon: ImageVector, accent: Color, modifier: 
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
     ) {
+        Box(Modifier.fillMaxWidth()) {
+        ContourArcs(accent.copy(alpha = 0.22f), Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -687,6 +748,7 @@ private fun HomeTile(title: String, icon: ImageVector, accent: Color, modifier: 
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
             Text(title, color = MenuText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        }
         }
     }
 }
@@ -1287,6 +1349,9 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 11.sp
                 )
+                if (isSelected) {
+                    StrataBar(MaterialTheme.colorScheme.onPrimary, Modifier.fillMaxWidth().height(3.dp))
+                }
             }
         }
     }
