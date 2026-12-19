@@ -36,6 +36,10 @@ object LicenseManager {
     // Activation server endpoint (server/license-worker). Leave blank to use offline activation only.
     private const val LICENSE_SERVER_URL = ""
 
+    // Account login endpoint (server/license-worker, POST /login).
+    private const val LOGIN_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/login"
+    private const val ACCOUNT_EMAIL_KEY = "account_email"
+
     // Public verification key only. Never include the private signing key in the APK or repository.
     private const val PUBLIC_KEY_PEM = """
 -----BEGIN PUBLIC KEY-----
@@ -86,6 +90,49 @@ nQIDAQAB
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(LICENSE_KEY, code).apply()
         return null
+    }
+
+    /** Signs in with an account. On success the server-issued code is stored like any other license. */
+    fun login(context: Context, email: String, password: String): String? {
+        val reply = try {
+            postLogin(email.trim().lowercase(), password, getDeviceId(context))
+        } catch (_: Exception) {
+            return tr("برای ورود به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
+        }
+        if (!reply.optBoolean("ok", false)) {
+            return reply.optString("message", tr("ورود انجام نشد."))
+        }
+        val code = reply.optString("code", "")
+        if (verify(context, code) == null) {
+            return tr("کد دریافتی از سرور معتبر نیست.")
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(LICENSE_KEY, code)
+            .putString(ACCOUNT_EMAIL_KEY, email.trim().lowercase())
+            .apply()
+        return null
+    }
+
+    private fun postLogin(email: String, password: String, deviceId: String): JSONObject {
+        val connection = URL(LOGIN_URL).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val body = JSONObject()
+                .put("email", email)
+                .put("password", password)
+                .put("deviceId", deviceId)
+                .toString()
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            return JSONObject(text.ifBlank { "{}" })
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun postActivation(code: String, deviceId: String): JSONObject {
