@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,6 +38,13 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Publish APK to the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/*.apk FIELDIX.apk
+          gh release view latest-apk >/dev/null 2>&1 || gh release create latest-apk --title "FIELDIX latest APK" --notes "Updated automatically on every build of main." --prerelease
+          gh release upload latest-apk FIELDIX.apk --clobber
       - name: Prepare release signing
         id: signing
         env:
