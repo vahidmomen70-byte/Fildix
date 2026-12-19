@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -41,9 +42,13 @@ private val LicenseWarn = Color(0xFFF5C26B)
 fun LicenseScreen(
     status: LicenseStatus,
     onActivate: (String) -> String?,
+    onLogin: (String, String) -> String?,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var loginFeedback by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
     var deviceId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -147,6 +152,54 @@ fun LicenseScreen(
                 )
             }
         } else {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = LicenseText, unfocusedTextColor = LicenseText,
+                focusedBorderColor = LicenseGreen, unfocusedBorderColor = LicenseMuted.copy(alpha = 0.4f),
+                focusedLabelColor = LicenseGreen, unfocusedLabelColor = LicenseMuted
+            )
+            Card(
+                colors = CardDefaults.cardColors(containerColor = LicenseSurface),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("ورود با حساب کاربری"), color = LicenseText, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it; loginFeedback = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("ایمیل")) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        colors = fieldColors
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; loginFeedback = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("رمز عبور")) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = fieldColors
+                    )
+                    Button(
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { onLogin(email, password) }
+                                busy = false
+                                loginFeedback = result ?: tr("ورود با موفقیت انجام شد.")
+                            }
+                        },
+                        enabled = email.isNotBlank() && password.isNotBlank() && !busy,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text(tr("ورود"), fontWeight = FontWeight.Bold) }
+                    if (loginFeedback.isNotBlank()) Text(loginFeedback, color = LicenseMuted, fontSize = 13.sp)
+                }
+            }
             Card(
                 colors = CardDefaults.cardColors(containerColor = LicenseSurface),
                 shape = RoundedCornerShape(16.dp)
