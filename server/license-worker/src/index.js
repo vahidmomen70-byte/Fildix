@@ -1,5 +1,7 @@
-// FIELDIX license activation endpoint (Cloudflare Worker + D1).
-// Holds only the PUBLIC key. The private signing key never leaves the owner's machine.
+// FIELDIX licensing and accounts (Cloudflare Worker + D1).
+// Secrets, set in Cloudflare and never written into this file:
+//   SIGNING_KEY_PKCS8  unencrypted PKCS#8 PEM of the license signing key (matches PUBLIC_KEY_PEM)
+//   ADMIN_TOKEN        long random string for the admin API and /admin page
 
 const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA38B0RHlwgtGsBxC3e8ZC
@@ -10,6 +12,15 @@ LnIBQk7T6/YgIqD8t+CJMQ7PVuRF0UuVYkcUp09mlP4UjM8VZncussGcBKONxnNm
 jKidgMV/AcQTPf5IDrkJYUwdX9JVIDCohs+homsAS0uS/wQ86OwighWGK0AY0Cso
 nQIDAQAB
 -----END PUBLIC KEY-----`;
+
+const MAX_DEVICES = 2;
+const PBKDF2_ITERATIONS = 100000;
+const LOCK_AFTER = 5;
+const LOCK_MS = 15 * 60 * 1000;
+const PLAN_DAYS = { monthly: 30, quarterly: 90, semiannual: 180, yearly: 365 };
+const PLAN_LABELS = { monthly: "Monthly", quarterly: "Quarterly", semiannual: "Semiannual", yearly: "Yearly" };
+const GENERIC_LOGIN_FAIL = "ایمیل یا رمز عبور اشتباه است.";
+const DEVICE_RE = /^[0-9a-f]{64}$/;
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json; charset=utf-8" } });
@@ -22,21 +33,243 @@ function b64urlToBytes(input) {
   return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 }
 
+function bytesToB64url(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 function pemToDer(pem) {
   const b64 = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function isAdmin(request, env) {
+  const header = request.headers.get("authorization") || "";
+  if (!env.ADMIN_TOKEN || !header.startsWith("Bearer ")) return false;
+  return sameText(header.slice(7), env.ADMIN_TOKEN);
+}
+
+async function readJson(request) {
+  try { return await request.json(); } catch { return null; }
+}
+
+async function pbkdf2(password, salt, iterations) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, key, 256);
+  return bytesToB64url(new Uint8Array(bits));
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return "pbkdf2$" + PBKDF2_ITERATIONS + "$" + bytesToB64url(salt) + "$" + hash;
+}
+
+async function verifyPassword(password, stored) {
+  const parts = String(stored || "").split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
+  const hash = await pbkdf2(password, b64urlToBytes(parts[2]), Number(parts[1]));
+  return sameText(hash, parts[3]);
+}
+
+// Signs the license payload with the server-held private key.
+// The signature covers the base64url text of the payload, which is how the app verifies it.
+async function issueCode(payload, env) {
+  const payloadB64 = bytesToB64url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey(
+    "pkcs8", pemToDer(env.SIGNING_KEY_PKCS8),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(payloadB64))
+  );
+  return payloadB64 + "." + bytesToB64url(signature);
+}
+
+async function handleLogin(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  const deviceId = String(body.deviceId || "").trim();
+  if (!email || !password || !DEVICE_RE.test(deviceId)) {
+    return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  }
+
+  const now = Date.now();
+  const account = await env.DB.prepare("SELECT * FROM accounts WHERE email = ?").bind(email).first();
+  if (!account) return reject(GENERIC_LOGIN_FAIL);
+  if (account.locked_until > now) return reject("حساب موقتاً قفل شده است. چند دقیقه دیگر دوباره امتحان کنید.");
+  if (account.disabled) return reject("این حساب غیرفعال است.");
+
+  const ok = await verifyPassword(password, account.password_hash);
+  if (!ok) {
+    const failed = account.failed_logins + 1;
+    const lockedUntil = failed >= LOCK_AFTER ? now + LOCK_MS : 0;
+    await env.DB.prepare("UPDATE accounts SET failed_logins = ?, locked_until = ? WHERE id = ?")
+      .bind(failed >= LOCK_AFTER ? 0 : failed, lockedUntil, account.id).run();
+    return reject(GENERIC_LOGIN_FAIL);
+  }
+  await env.DB.prepare("UPDATE accounts SET failed_logins = 0, locked_until = 0 WHERE id = ?").bind(account.id).run();
+
+  if (!account.expires_at || account.expires_at <= now) {
+    return reject("اشتراک این حساب فعال نیست یا تمام شده است. برای تمدید با پشتیبانی تماس بگیرید.");
+  }
+
+  const devices = await env.DB.prepare("SELECT device_id FROM account_devices WHERE account_id = ?")
+    .bind(account.id).all();
+  const known = devices.results.map((d) => d.device_id);
+  if (!known.includes(deviceId)) {
+    if (known.length >= MAX_DEVICES) {
+      return reject("تعداد دستگاه‌های مجاز این حساب تکمیل است. از پشتیبانی بخواهید دستگاه‌ها ریست شوند.");
+    }
+    await env.DB.prepare("INSERT INTO account_devices (account_id, device_id, added_at) VALUES (?, ?, ?)")
+      .bind(account.id, deviceId, now).run();
+  }
+
+  const payload = {
+    product: "FIELDIX",
+    licenseId: "ACC-" + account.id,
+    edition: PLAN_LABELS[account.plan] || "Subscription",
+    deviceIds: [deviceId],
+    deviceId,
+    issuedAt: now,
+    expiresAt: account.expires_at,
+  };
+  const code = await issueCode(payload, env);
+  return json({ ok: true, code, expiresAt: account.expires_at, plan: payload.edition });
+}
+
+async function handleAdmin(request, env, url) {
+  if (!isAdmin(request, env)) return json({ ok: false, message: "دسترسی مجاز نیست." }, 401);
+  const now = Date.now();
+
+  if (request.method === "GET" && url.pathname === "/admin/account") {
+    const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
+    const row = await env.DB.prepare(
+      "SELECT email, plan, expires_at, disabled, created_at FROM accounts WHERE email = ?"
+    ).bind(email).first();
+    if (!row) return json({ ok: false, message: "حسابی با این ایمیل پیدا نشد." }, 404);
+    const devices = await env.DB.prepare("SELECT COUNT(*) AS n FROM account_devices WHERE account_id = (SELECT id FROM accounts WHERE email = ?)")
+      .bind(email).first();
+    return json({ ok: true, account: { ...row, devices: devices.n } });
+  }
+
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!email) return json({ ok: false, message: "ایمیل لازم است." }, 400);
+
+  if (url.pathname === "/admin/create") {
+    const password = String(body.password || "");
+    if (password.length < 8) return json({ ok: false, message: "رمز باید حداقل ۸ کاراکتر باشد." }, 400);
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = await hashPassword(password);
+    try {
+      await env.DB.prepare(
+        "INSERT INTO accounts (id, email, password_hash, plan, expires_at, disabled, failed_logins, locked_until, created_at) VALUES (?, ?, ?, NULL, 0, 0, 0, 0, ?)"
+      ).bind(id, email, hash, now).run();
+    } catch {
+      return json({ ok: false, message: "این ایمیل قبلاً ثبت شده است." }, 409);
+    }
+    return json({ ok: true });
+  }
+
+  if (url.pathname === "/admin/subscription") {
+    const plan = String(body.plan || "");
+    const days = PLAN_DAYS[plan];
+    if (!days) return json({ ok: false, message: "پلن نامعتبر است." }, 400);
+    const account = await env.DB.prepare("SELECT expires_at FROM accounts WHERE email = ?").bind(email).first();
+    if (!account) return json({ ok: false, message: "حسابی با این ایمیل پیدا نشد." }, 404);
+    // Renewals stack on top of any remaining time.
+    const base = Math.max(now, account.expires_at || 0);
+    const expiresAt = base + days * 24 * 60 * 60 * 1000;
+    await env.DB.prepare("UPDATE accounts SET plan = ?, expires_at = ? WHERE email = ?").bind(plan, expiresAt, email).run();
+    return json({ ok: true, expiresAt });
+  }
+
+  if (url.pathname === "/admin/disable") {
+    await env.DB.prepare("UPDATE accounts SET disabled = ? WHERE email = ?").bind(body.disabled ? 1 : 0, email).run();
+    return json({ ok: true });
+  }
+
+  if (url.pathname === "/admin/reset-devices") {
+    await env.DB.prepare(
+      "DELETE FROM account_devices WHERE account_id = (SELECT id FROM accounts WHERE email = ?)"
+    ).bind(email).run();
+    return json({ ok: true });
+  }
+
+  return json({ ok: false, message: "Not found" }, 404);
+}
+
+const ADMIN_PAGE = `<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FIELDIX admin</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f6f4ef;color:#1d2a24}
+h1{font-size:20px}h2{font-size:16px;margin:18px 0 8px}
+.card{background:#fff;border:1px solid #d9d4c7;border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #bdb6a4;width:100%;box-sizing:border-box;margin-top:6px}
+button{background:#1f5c59;color:#fff;border:0;margin-top:8px}
+pre{white-space:pre-wrap;word-break:break-all;font-size:13px;background:#f1efe8;padding:8px;border-radius:8px}
+</style></head><body>
+<h1>FIELDIX · مدیریت حساب‌ها</h1>
+<div class="card"><label>رمز مدیر<input id="token" type="password" autocomplete="off"></label></div>
+<div class="card"><h2>ساخت حساب</h2>
+<input id="c_email" placeholder="ایمیل" dir="ltr"><input id="c_pass" placeholder="رمز اولیه (حداقل ۸ کاراکتر)" dir="ltr">
+<button onclick="call('/admin/create',{email:v('c_email'),password:v('c_pass')})">ساخت</button></div>
+<div class="card"><h2>اشتراک (تمدید)</h2>
+<input id="s_email" placeholder="ایمیل" dir="ltr">
+<select id="s_plan"><option value="monthly">ماهانه</option><option value="quarterly">۳ ماهه</option><option value="semiannual">۶ ماهه</option><option value="yearly">۱ ساله</option></select>
+<button onclick="call('/admin/subscription',{email:v('s_email'),plan:v('s_plan')})">ثبت اشتراک</button></div>
+<div class="card"><h2>وضعیت حساب</h2>
+<input id="q_email" placeholder="ایمیل" dir="ltr">
+<button onclick="call('/admin/account?email='+encodeURIComponent(v('q_email')),null,'GET')">نمایش</button>
+<button onclick="call('/admin/disable',{email:v('q_email'),disabled:true})">غیرفعال کردن</button>
+<button onclick="call('/admin/disable',{email:v('q_email'),disabled:false})">فعال کردن</button>
+<button onclick="call('/admin/reset-devices',{email:v('q_email')})">ریست دستگاه‌ها</button></div>
+<div class="card"><pre id="out">آماده</pre></div>
+<script>
+function v(id){return document.getElementById(id).value.trim();}
+function call(path, data, method){
+  var token = document.getElementById('token').value.trim();
+  var opts = {method: method || 'POST', headers: {authorization: 'Bearer ' + token}};
+  if (data) { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(data); }
+  fetch(path, opts).then(function(r){ return r.json(); }).then(function(j){
+    document.getElementById('out').textContent = JSON.stringify(j, null, 2);
+  }).catch(function(e){
+    document.getElementById('out').textContent = 'خطا: ' + e;
+  });
+}
+</script></body></html>`;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/admin") {
+      return new Response(ADMIN_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    if (url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
+    if (request.method === "POST" && url.pathname === "/login") return handleLogin(request, env);
+
     if (request.method !== "POST" || url.pathname !== "/activate") {
       return json({ ok: false, message: "Not found" }, 404);
     }
 
-    let body;
-    try { body = await request.json(); } catch { return json({ ok: false, message: "درخواست نامعتبر است." }, 400); }
-
+    // Legacy device-code activation, kept for codes issued by tools/issue_license.py.
+    const body = await readJson(request);
+    if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
     const code = String(body.code || "").trim();
     const deviceId = String(body.deviceId || "").trim();
     if (!code || !/^[0-9a-f]{64}$/.test(deviceId)) {
