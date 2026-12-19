@@ -1,5 +1,8 @@
 package com.fieldix.app
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -165,7 +168,11 @@ class MainActivity : ComponentActivity() {
                     medium = RoundedCornerShape(14.dp),
                     large = RoundedCornerShape(20.dp)
                 )
-            ) { FieldixApp() }
+            ) {
+                Box(Modifier.fillMaxSize().background(Navy)) {
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { FieldixApp() }
+                }
+            }
         }
     }
 }
