@@ -1324,6 +1324,9 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
             .border(1.dp, MineralGreen.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
     ) {
         labels.forEachIndexed { index, label ->
+            if (index > 0) {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(MineralGreen.copy(alpha = 0.45f)))
+            }
             val number = index + 1
             val isSelected = selected == number
             Column(
