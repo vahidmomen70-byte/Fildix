@@ -135,7 +135,7 @@ nQIDAQAB
             val remaining = ((trialEnd - now) / DAY_MS) + 1L
             return LicenseStatus(
                 isValid = false,
-                message = "نسخه آزمایشی فعال است؛ $remaining روز تا پایان دوره باقی مانده است.",
+                message = tr("نسخه آزمایشی فعال است؛ $remaining روز تا پایان دوره باقی مانده است.", "Trial is active; $remaining days remain."),
                 isTrial = true,
                 trialEndsAt = trialEnd,
                 canCollect = true
