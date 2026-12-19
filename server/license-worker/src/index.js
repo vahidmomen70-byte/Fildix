@@ -128,8 +128,13 @@ async function handleLogin(request, env) {
     .bind(account.id).all();
   const known = devices.results.map((d) => d.device_id);
   if (!known.includes(deviceId)) {
+    // Limit reached: the oldest registered device is released so the new one can sign in.
     if (known.length >= MAX_DEVICES) {
-      return reject("تعداد دستگاه‌های مجاز این حساب تکمیل است. از پشتیبانی بخواهید دستگاه‌ها ریست شوند.");
+      const oldest = await env.DB.prepare(
+        "SELECT device_id FROM account_devices WHERE account_id = ? ORDER BY added_at ASC LIMIT 1"
+      ).bind(account.id).first();
+      await env.DB.prepare("DELETE FROM account_devices WHERE account_id = ? AND device_id = ?")
+        .bind(account.id, oldest.device_id).run();
     }
     await env.DB.prepare("INSERT INTO account_devices (account_id, device_id, added_at) VALUES (?, ?, ?)")
       .bind(account.id, deviceId, now).run();
