@@ -1,5 +1,8 @@
 package com.fieldix.app
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -659,9 +662,31 @@ private fun HomeTile(title: String, icon: ImageVector, accent: Color, modifier: 
             Box(
                 Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(accent),
                 contentAlignment = Alignment.Center
-            ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+            ) {
+                Canvas(Modifier.matchParentSize()) {
+                    val step = size.height / 4f
+                    var y = step
+                    while (y < size.height) {
+                        drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        y += step
+                    }
+                }
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+            }
             Text(title, color = MenuText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
+    }
+}
+
+@Composable
+private fun StrataMark(tint: Color = Color.White) {
+    Canvas(Modifier.size(28.dp)) {
+        val h = size.height
+        val w = size.width
+        val bar = h * 0.16f
+        drawRect(tint, Offset(0f, h * 0.18f), Size(w, bar))
+        drawRect(tint.copy(alpha = 0.65f), Offset(0f, h * 0.42f), Size(w, bar))
+        drawRect(tint.copy(alpha = 0.35f), Offset(0f, h * 0.66f), Size(w, bar))
     }
 }
 
@@ -681,7 +706,7 @@ private fun HomeScreen(
                 Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF155E75)))),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Filled.Terrain, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+            ) { StrataMark() }
             Spacer(Modifier.width(12.dp))
             Column {
                 Text("FIELDIX", color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
@@ -711,6 +736,14 @@ private fun HomeScreen(
             Column(
                 Modifier.fillMaxWidth()
                     .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF155E75), Color(0xFF1E3A8A))))
+                    .drawBehind {
+                        val step = 22.dp.toPx()
+                        var x = -size.height
+                        while (x < size.width) {
+                            drawLine(Color.White.copy(alpha = 0.10f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.dp.toPx())
+                            x += step
+                        }
+                    }
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
