@@ -130,7 +130,7 @@ internal fun SampleDescScreen(
                                 onAdd(record)
                                 analysisType = ""
                                 description = ""
-                                message = "اطلاعات نمونه $sampleId به پیش‌نویس نقطه $normalized اضافه شد."
+                                message = tr("اطلاعات نمونه $sampleId به پیش‌نویس نقطه $normalized اضافه شد.", "Sample $sampleId was added to the draft for point $normalized.")
                             }
                         }
                     },
@@ -143,7 +143,7 @@ internal fun SampleDescScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = SampleCard), shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("نقطه ${record.waypointNo}  |  Sample ID: ${record.sampleId}", color = SampleGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypointNo}  |  Sample ID: ${record.sampleId}", "Point ${record.waypointNo}  |  Sample ID: ${record.sampleId}"), color = SampleGreen, fontWeight = FontWeight.Bold)
                         Text("Anlz_Typ: ${record.analysisType}  |  Prop_BH/TR: ${record.property}", color = SampleText)
                         Text("Pic_Num: ${record.picNum}", color = SampleText)
                         if (record.description.isNotBlank()) {

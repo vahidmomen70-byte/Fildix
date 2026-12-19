@@ -795,8 +795,8 @@ private fun HomeScreen(
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("پیش‌نویس نقطه ${draftWaypoint.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
-                    Text("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", color = MenuText, fontSize = 12.sp)
+                    Text(tr("پیش‌نویس نقطه ${draftWaypoint.number}", "Draft point ${draftWaypoint.number}"), color = MineralGreen, fontWeight = FontWeight.Bold)
+                    Text(tr("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", "$pendingCount record(s) in other sections are ready to save."), color = MenuText, fontSize = 12.sp)
                     Button(onClick = onFinalizePoint, modifier = Modifier.fillMaxWidth()) {
                         Text(tr("ذخیره نهایی تمام اطلاعات نقطه"))
                     }
@@ -915,7 +915,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                                 y = String.format(Locale.US, "%.2f", utm.northing)
                                 z = String.format(Locale.US, "%.2f", location.altitude)
                                 val accuracyText = location.accuracy.toInt()
-                                message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${accuracyText} متر. Z ارتفاع GPS است."
+                                message = tr("مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${accuracyText} متر. Z ارتفاع GPS است.", "Coordinates received; UTM Zone ${utm.zone}${utm.hemisphere}, horizontal accuracy about ${accuracyText} m. Z is GPS altitude.")
                             } else {
                                 message = error ?: tr("دریافت موقعیت GPS ناموفق بود.")
                             }
@@ -935,7 +935,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                                     x = String.format(Locale.US, "%.2f", utm.easting)
                                     y = String.format(Locale.US, "%.2f", utm.northing)
                                     z = String.format(Locale.US, "%.2f", location.altitude)
-                                    message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر. Z ارتفاع GPS است."
+                                    message = tr("مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر. Z ارتفاع GPS است.", "Coordinates received; UTM Zone ${utm.zone}${utm.hemisphere}, horizontal accuracy about ${location.accuracy.toInt()} m. Z is GPS altitude.")
                                 } else message = error ?: tr("دریافت موقعیت GPS ناموفق بود.")
                             }
                         } else {
@@ -970,7 +970,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                                 .apply()
                             number = (pointNo + 1).toString().padStart(3, '0')
                             x = ""; y = ""; z = ""
-                            message = "اطلاعات نقطه ${point.number} آماده است؛ برای ثبت نهایی از صفحه اصلی استفاده کنید."
+                            message = tr("اطلاعات نقطه ${point.number} آماده است؛ برای ثبت نهایی از صفحه اصلی استفاده کنید.", "Point ${point.number} data is ready; use the home screen to save it.")
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -1031,7 +1031,7 @@ private fun LithologyScreen(
                         } else {
                             onSaved(LithologyRecord(waypoint.padStart(3, '0'), lithology.trim(), colour.trim(), colourModifier.trim(), contact.trim()))
                             lithology = ""; colour = ""; colourModifier = ""; contact = ""
-                            message = "اطلاعات سنگ‌شناسی نقطه ${waypoint.padStart(3, '0')} ذخیره شد."
+                            message = tr("اطلاعات سنگ‌شناسی نقطه ${waypoint.padStart(3, '0')} ذخیره شد.", "Lithology data for point ${waypoint.padStart(3, '0')} saved.")
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1044,7 +1044,7 @@ private fun LithologyScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                         if (record.lithology.isNotBlank()) Text("Lithology: ${record.lithology}", color = LightText)
                         if (record.colour.isNotBlank()) Text("Colour: ${record.colour}", color = LightText)
                         if (record.colourModifier.isNotBlank()) Text("Colour Modifier: ${record.colourModifier}", color = LightText)
@@ -1120,7 +1120,7 @@ private fun FaultScreen(
                         } else {
                             onSaved(FaultRecord(normalized, typeFault.trim(), az, dp, dd, rk.toString()))
                             typeFault = ""; azimuth = ""; dip = ""; dipDirection = ""; rake = ""
-                            message = "اطلاعات گسل نقطه $normalized ذخیره شد."
+                            message = tr("اطلاعات گسل نقطه $normalized ذخیره شد.", "Fault data for point $normalized saved.")
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1133,7 +1133,7 @@ private fun FaultScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                         Text("Type_Fault: ${record.typeFault}", color = LightText)
                         Text("Azim_Fault: ${record.azimuth}  |  Dip_Fault: ${record.dip}", color = LightText)
                         Text("Dddirection_Fault: ${record.dipDirection}  |  Rake: ${record.rake}", color = LightText)
@@ -1212,7 +1212,7 @@ private fun StructuralScreen(
                                 length.trim().replace(',', '.'), thickness.trim().replace(',', '.')
                             ))
                             structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
-                            message = "اطلاعات ساختاری نقطه $normalized ذخیره شد."
+                            message = tr("اطلاعات ساختاری نقطه $normalized ذخیره شد.", "Structural data for point $normalized saved.")
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1225,7 +1225,7 @@ private fun StructuralScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                         Text("Structure: ${record.structure}", color = LightText)
                         Text("Azimuth: ${record.azimuth}  |  Dip: ${record.dip}  |  DDirection: ${record.dipDirection}", color = LightText)
                         if (record.length.isNotBlank()) Text("Length: ${record.length} m", color = LightText)
@@ -1289,7 +1289,7 @@ private fun MinAltScreen(
                                 altModerate.trim(), altStrong.trim()
                             ))
                             mineralization = ""; altWeak = ""; altModerate = ""; altStrong = ""
-                            message = "اطلاعات MIN & ALT نقطه $normalized ذخیره شد."
+                            message = tr("اطلاعات MIN & ALT نقطه $normalized ذخیره شد.", "MIN & ALT data for point $normalized saved.")
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1302,7 +1302,7 @@ private fun MinAltScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("نقطه ${record.waypoint}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                         if (record.mineralization.isNotBlank()) Text("Mineralization: ${record.mineralization}", color = LightText)
                         if (record.altWeak.isNotBlank()) Text("Alt_Weak: ${record.altWeak}", color = LightText)
                         if (record.altModerate.isNotBlank()) Text("Alt_Modrate: ${record.altModerate}", color = LightText)
@@ -1539,7 +1539,7 @@ private fun UnifiedPointEntryScreen(
                 xUtm = String.format(Locale.US, "%.2f", utm.easting)
                 yUtm = String.format(Locale.US, "%.2f", utm.northing)
                 zUtm = String.format(Locale.US, "%.2f", location.altitude)
-                message = "مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر."
+                message = tr("مختصات دریافت شد؛ UTM Zone ${utm.zone}${utm.hemisphere}، دقت افقی حدود ${location.accuracy.toInt()} متر.", "Coordinates received; UTM Zone ${utm.zone}${utm.hemisphere}, horizontal accuracy about ${location.accuracy.toInt()} m.")
             } else message = error ?: tr("دریافت موقعیت GPS ناموفق بود.")
         }
     }
@@ -1585,7 +1585,7 @@ private fun UnifiedPointEntryScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", color = SubtleText, fontSize = 12.sp)
+                Text(tr("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", "WPT_NO: $wptNo  ·  all data in one row"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
         }
@@ -1858,17 +1858,17 @@ private fun UnifiedPointEntryScreen(
                             try {
                                 onSave(record)
                                 if (isEditing) {
-                                    message = "اطلاعات نقطه $wptNo با موفقیت ویرایش شد."
+                                    message = tr("اطلاعات نقطه $wptNo با موفقیت ویرایش شد.", "Point $wptNo data was updated.")
                                     onBack()
                                 } else {
                                     prefs.edit().putString("work_date", date.trim())
                                         .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
                                         .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1).apply()
-                                    message = "نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد."
+                                    message = tr("نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد.", "Point $wptNo was saved with all data in one row.")
                                     resetForNextPoint()
                                 }
                             } catch (error: Exception) {
-                                message = "ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                                message = tr("ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}", "Save failed: ${error.localizedMessage ?: "Unknown error"}")
                             } finally {
                                 saving = false
                             }
@@ -2111,7 +2111,7 @@ private fun RecordedPointsScreen(
             )
         )
         Spacer(Modifier.height(8.dp))
-        Text("نمایش ${filteredPoints.size} از ${points.size} نقطه", color = SubtleText, fontSize = 12.sp)
+        Text(tr("نمایش ${filteredPoints.size} از ${points.size} نقطه", "Showing ${filteredPoints.size} of ${points.size} points"), color = SubtleText, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
 
         when {
@@ -2129,13 +2129,13 @@ private fun RecordedPointsScreen(
                         ) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("نقطه ${point.number}", color = MineralGreen, fontWeight = FontWeight.Bold)
+                                    Text(tr("نقطه ${point.number}", "Point ${point.number}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
                                     TextButton(onClick = { onEditPoint(point.number) }) { Text(tr("ویرایش")) }
                                     Text(tr("مشاهده جزئیات  ›"), color = MineralGreen, fontSize = 12.sp)
                                 }
-                                Text("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", color = LightText)
-                                Text("زمین‌شناس: ${point.geologist}", color = SecondaryText)
+                                Text(tr("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", "Date: ${point.date}  |  Profile: ${point.profile}"), color = LightText)
+                                Text(tr("زمین‌شناس: ${point.geologist}", "Geologist: ${point.geologist}"), color = SecondaryText)
                                 Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = SecondaryText)
                             }
                         }
@@ -2156,15 +2156,15 @@ private fun UnifiedPointDetailsScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("جزئیات نقطه ${record.wptNo}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("پروفیل ${record.profileNo}", color = SubtleText, fontSize = 12.sp)
+                Text(tr("جزئیات نقطه ${record.wptNo}", "Point details ${record.wptNo}"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text(tr("پروفیل ${record.profileNo}", "Profile ${record.profileNo}"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
         }
         OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text(tr("ویرایش اطلاعات نقطه")) }
         ConfirmDeleteButton(
             text = tr("حذف کامل نقطه"),
-            title = "حذف نقطه ${record.wptNo}؟",
+            title = tr("حذف نقطه ${record.wptNo}؟", "Delete point ${record.wptNo}?"),
             message = tr("تمام اطلاعات این نقطه در همان ردیف یکپارچه حذف خواهد شد."),
             onConfirm = onDeletePoint
         )
@@ -2247,14 +2247,14 @@ private fun PointDetailsScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("جزئیات نقطه ${point.number}", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("پروفیل ${point.profile}", color = SubtleText, fontSize = 12.sp)
+                Text(tr("جزئیات نقطه ${point.number}", "Point details ${point.number}"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text(tr("پروفیل ${point.profile}", "Profile ${point.profile}"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
         }
         ConfirmDeleteButton(
             text = tr("حذف کامل نقطه"),
-            title = "حذف نقطه ${point.number}؟",
+            title = tr("حذف نقطه ${point.number}؟", "Delete point ${point.number}?"),
             message = tr("با حذف این نقطه، تمام اطلاعات وابسته در پنج شیت دیگر نیز به‌صورت دائمی حذف می‌شوند."),
             onConfirm = onDeletePoint
         )
@@ -2382,7 +2382,7 @@ private fun DetailSection(title: String, count: Int, content: @Composable Column
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = MineralGreen, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("$count رکورد", color = SecondaryText, fontSize = 11.sp)
+                Text(tr("$count رکورد", "$count records"), color = SecondaryText, fontSize = 11.sp)
             }
             if (count == 0) {
                 Text(tr("برای این نقطه اطلاعاتی ثبت نشده است."), color = SecondaryText, fontSize = 12.sp)
@@ -2451,7 +2451,7 @@ private fun requestCurrentGpsLocation(
     } catch (security: SecurityException) {
         onResult(null, tr("دسترسی به GPS مجاز نیست؛ مجوز موقعیت مکانی را بررسی کنید."))
     } catch (error: Exception) {
-        onResult(null, "خطا در دریافت GPS: ${error.localizedMessage ?: "نامشخص"}")
+        onResult(null, tr("خطا در دریافت GPS: ${error.localizedMessage ?: "نامشخص"}", "GPS error: ${error.localizedMessage ?: "Unknown"}"))
     }
 }
 
@@ -2675,7 +2675,7 @@ private fun SettingsScreen(
                     )
                 }
             }
-            Text("اندازه فعلی: ${(fontScale * 100).toInt()}٪", color = SubtleText, fontSize = 12.sp)
+            Text(tr("اندازه فعلی: ${(fontScale * 100).toInt()}٪", "Current size: ${(fontScale * 100).toInt()}%"), color = SubtleText, fontSize = 12.sp)
             Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(tr("کوچک"), color = SecondaryText, fontSize = 11.sp)
@@ -2757,7 +2757,7 @@ private fun SettingsScreen(
         }
 
         if (versionName.isNotBlank()) {
-            Text("FIELDIX · نسخه $versionName", color = SubtleText, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+            Text(tr("FIELDIX · نسخه $versionName", "FIELDIX · version $versionName"), color = SubtleText, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
         }
     }
     if (showResetDialog) {

@@ -47,7 +47,7 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
                     status = tr("فایل Excel با موفقیت ذخیره شد.")
                 } catch (error: Exception) {
                     isError = true
-                    status = "تهیه خروجی ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}"
+                    status = tr("تهیه خروجی ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}", "Export failed: ${error.localizedMessage ?: "Unknown error"}")
                 } finally {
                     busy = false
                 }
