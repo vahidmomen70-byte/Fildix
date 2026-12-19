@@ -1,5 +1,9 @@
 package com.fieldix.app
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -2391,7 +2395,66 @@ internal fun todayJalali(): String {
 private fun isLeap(year: Int): Boolean =
     year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
 
+/** Text colour for content placed on the accent colour. */
+private val OnAccent: Color get() = if (pal().isDark) Color(0xFF102A43) else Color.White
+
 @Composable
+private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) MenuCardSurface else CardSurface)
+            .border(1.dp, if (selected) accent else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(14.dp).clip(CircleShape).background(accent))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            title,
+            color = if (selected) MenuText else LightText,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+@Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(CardSurface)
+            .border(1.dp, if (expanded) MineralGreen else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = LightText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(subtitle, color = SecondaryText, fontSize = 12.sp)
+            }
+            Text(if (expanded) "▴" else "▾", color = MineralGreen, fontSize = 16.sp)
+        }
+        if (expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        }
+    }
+}
+
 private fun SettingsScreen(
     selectedTheme: String, fontScale: Float,
     referenceFileNames: Map<String, String>, onImportReference: (String) -> Unit,
@@ -2399,6 +2462,10 @@ private fun SettingsScreen(
     onResetData: () -> Unit, onBack: () -> Unit
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
+    var openAppearance by rememberSaveable { mutableStateOf(true) }
+    var openDefaults by rememberSaveable { mutableStateOf(false) }
+    var openLists by rememberSaveable { mutableStateOf(false) }
+    var openData by rememberSaveable { mutableStateOf(false) }
     val settingsContext = LocalContext.current
     val settingsPrefs = remember { settingsContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var defaultGeologist by remember { mutableStateOf(settingsPrefs.getString(PREF_DEFAULT_GEOLOGIST, "").orEmpty()) }
@@ -2408,45 +2475,59 @@ private fun SettingsScreen(
         runCatching { settingsContext.packageManager.getPackageInfo(settingsContext.packageName, 0).versionName }
             .getOrNull().orEmpty()
     }
-    Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val themeOptions = listOf(
+        "desert" to tr("صحرایی"), "slate" to tr("سنگ"), "forest" to tr("جنگل"), "amber" to tr("شب‌تاب"), "mist" to tr("مه"),
+        "s_desert" to tr("صحرایی سوررئال"), "s_slate" to tr("سنگ سوررئال"), "s_forest" to tr("جنگل سوررئال"),
+        "s_amber" to tr("شب‌تاب سوررئال"), "s_mist" to tr("مه سوررئال")
+    )
+    val languageOptions = listOf("fa" to tr("فارسی"), "en" to "English")
+
+    Column(Modifier.fillMaxSize().background(Navy).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("تنظیمات FIELDIX"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             BackChip(onBack)
         }
-        SectionLabel(tr("حالت نمایش"))
-        listOf("desert" to tr("صحرایی"), "slate" to tr("سنگ"), "forest" to tr("جنگل"), "amber" to tr("شب‌تاب"), "mist" to tr("مه"), "s_desert" to tr("صحرایی سوررئال"), "s_slate" to tr("سنگ سوررئال"), "s_forest" to tr("جنگل سوررئال"), "s_amber" to tr("شب‌تاب سوررئال"), "s_mist" to tr("مه سوررئال")).forEach { (key, title) ->
-            Card(Modifier.fillMaxWidth().clickable { onThemeChange(key) },
-                colors = CardDefaults.cardColors(containerColor = if (selectedTheme == key) MenuCardSurface else CardSurface)) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selectedTheme == key, onClick = { onThemeChange(key) })
-                    Text(title, color = if (selectedTheme == key) MenuText else LightText)
+
+        SettingsSection(tr("ظاهر"), tr("تم، زبان و اندازه فونت"), openAppearance, { openAppearance = !openAppearance }) {
+            themeOptions.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { (key, title) ->
+                        ChoiceTile(
+                            title = title,
+                            accent = THEMES.getValue(key).accent,
+                            selected = selectedTheme == key,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onThemeChange(key) }
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        SectionLabel(tr("زبان", "Language"))
-        listOf("fa" to tr("فارسی"), "en" to "English").forEach { (key, title) ->
-            Card(Modifier.fillMaxWidth().clickable { activeLanguage = key; settingsPrefs.edit().putString(PREF_LANGUAGE, key).apply() },
-                colors = CardDefaults.cardColors(containerColor = if (activeLanguage == key) MenuCardSurface else CardSurface)) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = activeLanguage == key, onClick = { activeLanguage = key; settingsPrefs.edit().putString(PREF_LANGUAGE, key).apply() })
-                    Text(title, color = if (activeLanguage == key) MenuText else LightText)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                languageOptions.forEach { (key, title) ->
+                    ChoiceTile(
+                        title = title,
+                        accent = MineralGreen,
+                        selected = activeLanguage == key,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            activeLanguage = key
+                            settingsPrefs.edit().putString(PREF_LANGUAGE, key).apply()
+                        }
+                    )
                 }
             }
+            Text("اندازه فعلی: ${(fontScale * 100).toInt()}٪", color = SubtleText, fontSize = 12.sp)
+            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(tr("کوچک"), color = SecondaryText, fontSize = 11.sp)
+                Text(tr("بزرگ"), color = SecondaryText, fontSize = 11.sp)
+            }
+            Text(tr("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند."), color = SubtleText, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(8.dp))
-        SectionLabel(tr("اندازه فونت"))
-        Text("اندازه فعلی: ${(fontScale * 100).toInt()}٪", color = SubtleText)
-        Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f, steps = 5)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(tr("کوچک"), color = SecondaryText, fontSize = 11.sp)
-            Text(tr("بزرگ"), color = SecondaryText, fontSize = 11.sp)
-        }
-        Text(tr("تنظیمات تم و اندازه فونت به‌صورت خودکار ذخیره می‌شوند."), color = SubtleText, fontSize = 12.sp)
-        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
-        SectionLabel(tr("برداشت صحرایی"))
-        GroupCard {
+
+        SettingsSection(tr("برداشت صحرایی"), tr("زمین‌شناس پیش‌فرض و سوئیچ‌ها"), openDefaults, { openDefaults = !openDefaults }) {
             OutlinedTextField(
                 value = defaultGeologist,
                 onValueChange = {
@@ -2479,18 +2560,14 @@ private fun SettingsScreen(
                 })
             }
         }
-        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
-        SectionLabel(tr("مدیریت فهرست‌ها"))
-        Text(
-            tr("برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کن. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد."),
-            color = SubtleText, fontSize = 12.sp
-        )
-        referenceListDefinitions.forEach { (key, label) ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CardSurface)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+
+        SettingsSection(tr("فهرست‌های Excel"), tr("فایل هر فهرست جداگانه"), openLists, { openLists = !openLists }) {
+            Text(
+                tr("برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کن. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد."),
+                color = SubtleText, fontSize = 12.sp
+            )
+            referenceListDefinitions.forEach { (key, label) ->
+                GroupCard {
                     Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (referenceFileNames[key].isNullOrBlank()) tr("فایلی برای این فهرست ثبت نشده است.") else tr("فایل ذخیره‌شده: ") + referenceFileNames[key],
@@ -2498,26 +2575,30 @@ private fun SettingsScreen(
                     )
                     OutlinedButton(
                         onClick = { onImportReference(key) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(if (referenceFileNames[key].isNullOrBlank()) tr("بارگذاری فایل این فهرست") else tr("جایگزینی فایل این فهرست"))
                     }
                 }
             }
         }
-        HorizontalDivider(color = SecondaryText.copy(alpha = 0.35f))
-        SectionLabel(tr("مدیریت اطلاعات"))
-        Text(
-            tr("برای شروع یک پروژه یا برداشت جدید، می‌توانید تمام اطلاعات ثبت‌شده را پاک کنید. پیش از این کار، در صورت نیاز خروجی Excel بگیرید."),
-            color = SubtleText, fontSize = 12.sp
-        )
-        OutlinedButton(
-            onClick = { showResetDialog = true },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
-        ) {
-            Text(tr("بازنشانی همه داده‌ها"))
+
+        SettingsSection(tr("اطلاعات و بازنشانی"), tr("حذف همه داده‌های ثبت‌شده"), openData, { openData = !openData }) {
+            Text(
+                tr("برای شروع یک پروژه یا برداشت جدید، می‌توانید تمام اطلاعات ثبت‌شده را پاک کنید. پیش از این کار، در صورت نیاز خروجی Excel بگیرید."),
+                color = SubtleText, fontSize = 12.sp
+            )
+            OutlinedButton(
+                onClick = { showResetDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
+            ) {
+                Text(tr("بازنشانی همه داده‌ها"))
+            }
         }
+
         if (versionName.isNotBlank()) {
             Text("FIELDIX · نسخه $versionName", color = SubtleText, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
         }
