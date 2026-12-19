@@ -420,7 +420,7 @@ private fun FieldixApp() {
                         "application/vnd.ms-excel"
                     ))
                 },
-                onThemeChange = { selectedTheme = it; settingsPrefs.edit().putString("theme_mode", it).apply() },
+                onThemeChange = { selectedTheme = it; activeThemeKey = it; settingsPrefs.edit().putString("theme_mode", it).apply() },
                 onFontScaleChange = { fontScale = it; settingsPrefs.edit().putFloat("font_scale", it).apply() },
                 onResetData = {
                     scope.launch {
