@@ -620,11 +620,22 @@ private fun BackChip(onBack: () -> Unit) {
     }
 }
 
-/** Section heading with a small accent bar. Drawn on the screen background. */
+/** Three stacked sediment layers, fading downward. Used as a geology accent. */
+@Composable
+private fun StrataBar(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val bar = size.height / 3f
+        drawRect(color, Offset(0f, 0f), Size(size.width, bar))
+        drawRect(color.copy(alpha = color.alpha * 0.6f), Offset(0f, bar), Size(size.width, bar))
+        drawRect(color.copy(alpha = color.alpha * 0.3f), Offset(0f, bar * 2f), Size(size.width, bar))
+    }
+}
+
+/** Section heading with a strata accent. Drawn on the screen background. */
 @Composable
 private fun SectionLabel(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-        Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(MineralGreen))
+        StrataBar(MineralGreen, Modifier.width(6.dp).height(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, color = MenuText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
@@ -640,7 +651,10 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.fillMaxWidth()) {
+            StrataBar(MineralGreen.copy(alpha = 0.5f), Modifier.fillMaxWidth().height(6.dp))
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        }
     }
 }
 
@@ -2466,6 +2480,10 @@ private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selected) {
+            StrataBar(accent, Modifier.width(4.dp).height(28.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Box(Modifier.size(14.dp).clip(CircleShape).background(accent))
         Spacer(Modifier.width(8.dp))
         Text(
@@ -2495,6 +2513,10 @@ private fun SettingsSection(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (expanded) {
+                StrataBar(MineralGreen, Modifier.width(4.dp).height(34.dp))
+                Spacer(Modifier.width(10.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, color = LightText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = SecondaryText, fontSize = 12.sp)
