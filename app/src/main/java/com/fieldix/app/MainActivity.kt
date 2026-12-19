@@ -2421,7 +2421,6 @@ private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier
 }
 
 @Composable
-@Composable
 private fun SettingsSection(
     title: String,
     subtitle: String,
@@ -2455,6 +2454,7 @@ private fun SettingsSection(
     }
 }
 
+@Composable
 private fun SettingsScreen(
     selectedTheme: String, fontScale: Float,
     referenceFileNames: Map<String, String>, onImportReference: (String) -> Unit,
