@@ -1,5 +1,6 @@
 package com.fieldix.app
 
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
@@ -1325,7 +1326,15 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         labels.forEachIndexed { index, label ->
             if (index > 0) {
-                Box(Modifier.width(1.dp).fillMaxHeight().background(MineralGreen.copy(alpha = 0.45f)))
+                Canvas(Modifier.width(1.dp).fillMaxHeight()) {
+                    drawLine(
+                        MineralGreen.copy(alpha = 0.6f),
+                        Offset(size.width / 2f, 0f),
+                        Offset(size.width / 2f, size.height),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
+                    )
+                }
             }
             val number = index + 1
             val isSelected = selected == number
