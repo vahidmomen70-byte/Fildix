@@ -30,11 +30,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.unit.sp
 
 private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
 private const val ADMIN_PHONE = "09358192378"
 private const val ADMIN_TELEGRAM = "fildix"
-import androidx.compose.ui.unit.sp
 
 private val LicenseNavy = Color(0xFF111820)
 private val LicenseSurface = Color(0xFF202D38)
