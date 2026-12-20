@@ -28,6 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.net.Uri
+
+private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
 import androidx.compose.ui.unit.sp
 
 private val LicenseNavy = Color(0xFF111820)
@@ -347,6 +351,28 @@ fun LicenseScreen(
             fontSize = 12.sp
         )
 
+        Card(
+            colors = CardDefaults.cardColors(containerColor = LicenseSurface),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("تماس با مدیر", "Contact the admin"), color = LicenseText, fontWeight = FontWeight.Bold)
+                SelectionContainer { Text(ADMIN_EMAIL, color = LicenseGreen) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$ADMIN_EMAIL"))
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(tr("ارسال ایمیل", "Send email")) }
+                    OutlinedButton(
+                        onClick = { clipboard.setText(AnnotatedString(ADMIN_EMAIL)) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(tr("کپی", "Copy"), color = LicenseText) }
+                }
+            }
+        }
         if (LicenseManager.savedEmail(context).isNotBlank()) {
             TextButton(onClick = onLogout) {
                 Text(tr("خروج از حساب", "Sign out"), color = LicenseMuted)
