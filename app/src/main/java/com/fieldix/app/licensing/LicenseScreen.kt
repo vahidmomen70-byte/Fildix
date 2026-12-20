@@ -2,6 +2,8 @@ package com.fieldix.app.licensing
 
 import com.fieldix.app.tr
 import com.fieldix.app.activeLanguage
+import com.fieldix.app.pal
+import com.fieldix.app.OnAccent
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -36,12 +38,12 @@ private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
 private const val ADMIN_PHONE = "09358192378"
 private const val ADMIN_TELEGRAM = "fildix"
 
-private val LicenseNavy = Color(0xFF111820)
-private val LicenseSurface = Color(0xFF202D38)
-private val LicenseSurfaceSoft = Color(0xFF263746)
-private val LicenseGreen = Color(0xFF8ED7B5)
-private val LicenseText = Color(0xFFF2F5F7)
-private val LicenseMuted = Color(0xFFB0BEC5)
+private val LicenseNavy: Color get() = pal().navy
+private val LicenseSurface: Color get() = pal().card
+private val LicenseSurfaceSoft: Color get() = pal().menuCard
+private val LicenseGreen: Color get() = pal().accent
+private val LicenseText: Color get() = pal().text
+private val LicenseMuted: Color get() = pal().secondary
 private val LicenseWarn = Color(0xFFF5C26B)
 
 @Composable
