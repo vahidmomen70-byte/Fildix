@@ -1354,7 +1354,7 @@ private fun MinAltCell(label: String, value: String, modifier: Modifier) {
 /** Six section tabs in one row. The selected tab is filled with the primary color. */
 @Composable
 private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Structural", "Fault", "SMP & DESC", "Drilling")
+    val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Struct.", "Fault", "SMP & DESC", "Drilling")
     Row(
         Modifier
             .fillMaxWidth()
@@ -1706,10 +1706,10 @@ private fun UnifiedPointEntryScreen(
             if (expandedSection == 3) item {
                 FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration")) {
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        ReferenceDropdown("Mineral", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
-                        ReferenceDropdown("Weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
-                        ReferenceDropdown("Moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
-                        ReferenceDropdown("Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
+                        ReferenceDropdown("Mineralisation", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
+                        ReferenceDropdown("Alt.weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
+                        ReferenceDropdown("Alt.moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
+                        ReferenceDropdown("Alt.Strong", strong, { strong = it }, FieldixReferenceData.get("alterationStrong"))
                     }
                 }
             }
