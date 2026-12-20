@@ -153,6 +153,33 @@ async function handleLogin(request, env) {
   return json({ ok: true, code, expiresAt: account.expires_at, plan: payload.edition });
 }
 
+// Public sign-up. Creates an account with no subscription; access only starts when an admin adds one.
+async function handleRegister(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ ok: false, message: "ایمیل معتبر نیست." }, 400);
+  }
+  if (password.length < 8 || password.length > 128) {
+    return json({ ok: false, message: "رمز باید بین ۸ تا ۱۲۸ کاراکتر باشد." }, 400);
+  }
+  const exists = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
+  if (exists) return json({ ok: false, message: "این ایمیل قبلاً ثبت شده است." }, 409);
+
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const hash = await hashPassword(password);
+  try {
+    await env.DB.prepare(
+      "INSERT INTO accounts (id, email, password_hash, plan, expires_at, disabled, failed_logins, locked_until, created_at) VALUES (?, ?, ?, NULL, 0, 0, 0, 0, ?)"
+    ).bind(id, email, hash, Date.now()).run();
+  } catch {
+    return json({ ok: false, message: "ثبت حساب انجام نشد. دوباره تلاش کنید." }, 500);
+  }
+  return json({ ok: true });
+}
+
 async function handleAdmin(request, env, url) {
   if (!isAdmin(request, env)) return json({ ok: false, message: "دسترسی مجاز نیست." }, 401);
   const now = Date.now();
@@ -269,6 +296,7 @@ export default {
     }
     if (url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
     if (request.method === "POST" && url.pathname === "/login") return handleLogin(request, env);
+    if (request.method === "POST" && url.pathname === "/register") return handleRegister(request, env);
 
     if (request.method !== "POST" || url.pathname !== "/activate") {
       return json({ ok: false, message: "Not found" }, 404);

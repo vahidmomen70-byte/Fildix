@@ -38,6 +38,7 @@ object LicenseManager {
 
     // Account login endpoint (server/license-worker, POST /login).
     private const val LOGIN_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/login"
+    private const val REGISTER_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/register"
     private const val ACCOUNT_EMAIL_KEY = "account_email"
 
     // Public verification key only. Never include the private signing key in the APK or repository.
@@ -111,6 +112,33 @@ nQIDAQAB
             .putString(ACCOUNT_EMAIL_KEY, email.trim().lowercase())
             .apply()
         return null
+    }
+
+    /** Creates an account. Returns null on success, otherwise the message to show. */
+    fun register(email: String, password: String): String? {
+        val reply = try {
+            postJson(REGISTER_URL, JSONObject().put("email", email.trim().lowercase()).put("password", password))
+        } catch (_: Exception) {
+            return tr("برای ساخت حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
+        }
+        return if (reply.optBoolean("ok", false)) null else reply.optString("message", tr("ثبت حساب انجام نشد."))
+    }
+
+    private fun postJson(url: String, body: JSONObject): JSONObject {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            return JSONObject(text.ifBlank { "{}" })
+        } finally {
+            connection.disconnect()
+        }
     }
 
     private fun postLogin(email: String, password: String, deviceId: String): JSONObject {

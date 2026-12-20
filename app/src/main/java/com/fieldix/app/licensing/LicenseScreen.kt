@@ -43,6 +43,7 @@ fun LicenseScreen(
     status: LicenseStatus,
     onActivate: (String) -> String?,
     onLogin: (String, String) -> String?,
+    onRegister: (String, String) -> String?,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
@@ -197,6 +198,19 @@ fun LicenseScreen(
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text(tr("ورود"), fontWeight = FontWeight.Bold) }
+                    OutlinedButton(
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { onRegister(email, password) }
+                                busy = false
+                                loginFeedback = result ?: tr("حساب ساخته شد. برای فعال شدن اشتراک، پرداخت را انجام دهید و منتظر تأیید بمانید.")
+                            }
+                        },
+                        enabled = email.isNotBlank() && password.length >= 8 && !busy,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text(tr("ساخت حساب جدید"), color = LicenseText) }
                     if (loginFeedback.isNotBlank()) Text(loginFeedback, color = LicenseMuted, fontSize = 13.sp)
                 }
             }
