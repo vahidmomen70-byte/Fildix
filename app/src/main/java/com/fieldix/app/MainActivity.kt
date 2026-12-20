@@ -127,6 +127,10 @@ private val THEMES: Map<String, ThemePalette> = mapOf(
     "s_forest" to ThemePalette(false, argb(0xFFE0F7EC), argb(0xFFFFFFFF), argb(0xFFD4E8FF), argb(0xFF2E9E6A), argb(0xFFE0F7EC), argb(0xFF173B2A), argb(0xFF173B2A), argb(0xFF5C7A6B)),
     "s_amber" to ThemePalette(true, argb(0xFF2B0B3A), argb(0xFF3D1A3F), argb(0xFF7A1F3D), argb(0xFFFFB347), argb(0xFF2B0B3A), argb(0xFFFFF1E0), argb(0xFFFFF1E0), argb(0xFFFFC9A3)),
     "s_mist" to ThemePalette(false, argb(0xFFDDE7FF), argb(0xFFFFFFFF), argb(0xFFF5D9FF), argb(0xFF4F6BED), argb(0xFFDDE7FF), argb(0xFF1F2A44), argb(0xFF1F2A44), argb(0xFF667391)),
+    "spring" to ThemePalette(false, argb(0xFFF4FAF0), argb(0xFFFFFFFF), argb(0xFFD9F0D0), argb(0xFF5FA052), argb(0xFFF4FAF0), argb(0xFF1F3320), argb(0xFF1F3320), argb(0xFF5A7A5C)),
+    "summer" to ThemePalette(false, argb(0xFFFFF8E6), argb(0xFFFFFFFF), argb(0xFFFFE3B3), argb(0xFFF28C28), argb(0xFFFFF8E6), argb(0xFF3A2410), argb(0xFF3A2410), argb(0xFF8A6A4A)),
+    "autumn" to ThemePalette(true, argb(0xFF2A1A12), argb(0xFF3A2418), argb(0xFF5A3620), argb(0xFFD9793A), argb(0xFF2A1A12), argb(0xFFF6E7D8), argb(0xFFF6E7D8), argb(0xFFC9A88C)),
+    "winter" to ThemePalette(false, argb(0xFFEEF4FA), argb(0xFFFFFFFF), argb(0xFFD6E6F5), argb(0xFF3D7DB0), argb(0xFFEEF4FA), argb(0xFF1B2D3F), argb(0xFF1B2D3F), argb(0xFF58718A)),
 )
 private val DEFAULT_THEME = "desert"
 internal fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
@@ -2655,7 +2659,9 @@ private fun SettingsScreen(
     val themeOptions = listOf(
         "desert" to tr("صحرایی"), "slate" to tr("سنگ"), "forest" to tr("جنگل"), "amber" to tr("شب‌تاب"), "mist" to tr("مه"),
         "s_desert" to tr("صحرایی سوررئال"), "s_slate" to tr("سنگ سوررئال"), "s_forest" to tr("جنگل سوررئال"),
-        "s_amber" to tr("شب‌تاب سوررئال"), "s_mist" to tr("مه سوررئال")
+        "s_amber" to tr("شب‌تاب سوررئال"), "s_mist" to tr("مه سوررئال"),
+        "spring" to tr("بهار", "Spring"), "summer" to tr("تابستان", "Summer"),
+        "autumn" to tr("پاییز", "Autumn"), "winter" to tr("زمستان", "Winter")
     )
     val languageOptions = listOf("fa" to tr("فارسی"), "en" to "English")
 
