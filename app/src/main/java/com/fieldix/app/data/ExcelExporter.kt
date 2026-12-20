@@ -27,7 +27,7 @@ suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri
         writeRow(sheet, 0, listOf(
             "FID", "Id", "WPT_NO", "Date", "Geologist", "Profile_No", "X_UTM", "Y_UTM", "Z_UTM",
             "Lithology", "colour", "colour Modifier", "Contact",
-            "Mineral", "Alt_Weak", "Alt_Modrate", "Alt_Strong",
+            "Mineral", "Alt Weak", "Alt Moderate", "Alt Strong",
             "Structur", "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
             "Type_Fault", "Azim_Fault", "Dip_Fault", "Dddirection_Fault", "Rake",
             "Anlz", "Anlz_Typ", "Prop_BH/TR", "Pic_Num", "Describe", "Old_Works",

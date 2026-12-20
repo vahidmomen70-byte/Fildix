@@ -1294,9 +1294,9 @@ private fun MinAltScreen(
                 InputField("Mineralization", mineralization, { mineralization = it })
                 Spacer(Modifier.height(4.dp))
                 Text(tr("دگرسانی"), color = MineralGreen, fontWeight = FontWeight.SemiBold)
-                InputField("Alt_Weak", altWeak, { altWeak = it })
-                InputField("Alt_Modrate", altModerate, { altModerate = it })
-                InputField("Alt_Strong", altStrong, { altStrong = it })
+                InputField("Alt Weak", altWeak, { altWeak = it })
+                InputField("Alt Moderate", altModerate, { altModerate = it })
+                InputField("Alt Strong", altStrong, { altStrong = it })
                 Text(
                     tr("ورود دستی فعال است؛ پیشنهادهای خودکار نام کامل و مخفف پس از اتصال فایل مرجع USGS.xlsx فعال می‌شوند."),
                     color = SecondaryText, fontSize = 11.sp
