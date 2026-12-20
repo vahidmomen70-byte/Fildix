@@ -1328,14 +1328,26 @@ private fun MinAltScreen(
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
-                        if (record.mineralization.isNotBlank()) Text("Mineralization: ${record.mineralization}", color = LightText)
-                        if (record.altWeak.isNotBlank()) Text("Alt_Weak: ${record.altWeak}", color = LightText)
-                        if (record.altModerate.isNotBlank()) Text("Alt_Modrate: ${record.altModerate}", color = LightText)
-                        if (record.altStrong.isNotBlank()) Text("Alt_Strong: ${record.altStrong}", color = LightText)
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth()) {
+                            MinAltCell("Mineralisation", record.mineralization, Modifier.weight(1f))
+                            MinAltCell("Alt.weak", record.altWeak, Modifier.weight(1f))
+                            MinAltCell("Alt.moderate", record.altModerate, Modifier.weight(1f))
+                            MinAltCell("Alt.Strong", record.altStrong, Modifier.weight(1f))
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** One column of a mineral and alteration record: a small label above its value. */
+@Composable
+private fun MinAltCell(label: String, value: String, modifier: Modifier) {
+    Column(modifier.padding(horizontal = 4.dp)) {
+        Text(label, color = SecondaryText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value.ifBlank { "—" }, color = LightText, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
