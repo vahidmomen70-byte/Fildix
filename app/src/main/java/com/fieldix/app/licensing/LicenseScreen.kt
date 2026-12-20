@@ -32,6 +32,8 @@ import android.content.Intent
 import android.net.Uri
 
 private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
+private const val ADMIN_PHONE = "09358192378"
+private const val ADMIN_TELEGRAM = "fildix"
 import androidx.compose.ui.unit.sp
 
 private val LicenseNavy = Color(0xFF111820)
@@ -368,6 +370,34 @@ fun LicenseScreen(
                     ) { Text(tr("ارسال ایمیل", "Send email")) }
                     OutlinedButton(
                         onClick = { clipboard.setText(AnnotatedString(ADMIN_EMAIL)) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(tr("کپی", "Copy"), color = LicenseText) }
+                }
+                SelectionContainer { Text(ADMIN_PHONE, color = LicenseGreen) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ADMIN_PHONE"))
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(tr("تماس", "Call")) }
+                    OutlinedButton(
+                        onClick = { clipboard.setText(AnnotatedString(ADMIN_PHONE)) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(tr("کپی", "Copy"), color = LicenseText) }
+                }
+                SelectionContainer { Text("@$ADMIN_TELEGRAM", color = LicenseGreen) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$ADMIN_TELEGRAM"))
+                            runCatching { context.startActivity(intent) }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(tr("تلگرام", "Telegram")) }
+                    OutlinedButton(
+                        onClick = { clipboard.setText(AnnotatedString("@$ADMIN_TELEGRAM")) },
                         modifier = Modifier.weight(1f)
                     ) { Text(tr("کپی", "Copy"), color = LicenseText) }
                 }
