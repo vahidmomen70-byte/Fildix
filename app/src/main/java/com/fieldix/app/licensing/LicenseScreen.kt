@@ -44,12 +44,18 @@ fun LicenseScreen(
     onActivate: (String) -> String?,
     onLogin: (String, String) -> String?,
     onRegister: (String, String) -> String?,
+    onRequestReset: (String) -> Pair<Boolean, String>,
+    onConfirmReset: (String, String, String) -> Pair<Boolean, String>,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loginFeedback by remember { mutableStateOf("") }
+    var resetFeedback by remember { mutableStateOf("") }
+    var mode by remember { mutableStateOf(0) }
+    var resetCode by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
     var deviceId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -163,55 +169,137 @@ fun LicenseScreen(
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("ورود با حساب کاربری"), color = LicenseText, fontWeight = FontWeight.Bold)
+                    if (mode != 2) {
+                        TabRow(
+                            selectedTabIndex = mode,
+                            containerColor = LicenseSurface,
+                            contentColor = LicenseGreen
+                        ) {
+                            Tab(selected = mode == 0, onClick = { mode = 0; loginFeedback = "" }, text = { Text(tr("ورود", "Sign in")) })
+                            Tab(selected = mode == 1, onClick = { mode = 1; loginFeedback = "" }, text = { Text(tr("ساخت حساب", "Create account")) })
+                        }
+                    } else {
+                        Text(tr("بازیابی رمز عبور", "Reset password"), color = LicenseText, fontWeight = FontWeight.Bold)
+                    }
                     OutlinedTextField(
                         value = email,
-                        onValueChange = { email = it; loginFeedback = "" },
+                        onValueChange = { email = it; loginFeedback = ""; resetFeedback = "" },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text(tr("ایمیل")) },
+                        label = { Text(tr("ایمیل", "Email")) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = fieldColors
                     )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it; loginFeedback = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(tr("رمز عبور")) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        colors = fieldColors
-                    )
-                    Button(
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) { onLogin(email, password) }
-                                busy = false
-                                loginFeedback = result ?: tr("ورود با موفقیت انجام شد.")
+                    if (mode == 2) {
+                        Button(
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { onRequestReset(email) }
+                                    busy = false
+                                    resetFeedback = result.second
+                                }
+                            },
+                            enabled = email.isNotBlank() && !busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text(tr("درخواست کد بازیابی", "Request reset code"), fontWeight = FontWeight.Bold) }
+                        Text(
+                            tr("کد بازیابی را مدیر برای شما می‌فرستد. بعد از دریافت، کد و رمز جدید را وارد کنید.", "The admin sends you a reset code. Enter it with your new password."),
+                            color = LicenseMuted,
+                            fontSize = 12.sp
+                        )
+                        OutlinedTextField(
+                            value = resetCode,
+                            onValueChange = { resetCode = it; resetFeedback = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("کد بازیابی", "Reset code")) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = fieldColors
+                        )
+                        OutlinedTextField(
+                            value = newPassword,
+                            onValueChange = { newPassword = it; resetFeedback = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("رمز جدید (حداقل ۸ کاراکتر)", "New password (at least 8 characters)")) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            colors = fieldColors
+                        )
+                        Button(
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) { onConfirmReset(email, resetCode, newPassword) }
+                                    busy = false
+                                    resetFeedback = result.second
+                                    if (result.first) {
+                                        mode = 0
+                                        password = ""
+                                        resetCode = ""
+                                        newPassword = ""
+                                        resetFeedback = ""
+                                        loginFeedback = tr("رمز تغییر کرد. حالا وارد شوید.", "Password changed. Sign in now.")
+                                    }
+                                }
+                            },
+                            enabled = email.isNotBlank() && resetCode.isNotBlank() && newPassword.length >= 8 && !busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text(tr("تغییر رمز", "Change password"), fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { mode = 0; resetFeedback = "" }) {
+                            Text(tr("بازگشت به ورود", "Back to sign in"), color = LicenseGreen)
+                        }
+                        if (resetFeedback.isNotBlank()) Text(resetFeedback, color = LicenseMuted, fontSize = 13.sp)
+                    } else {
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it; loginFeedback = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("رمز عبور", "Password")) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            colors = fieldColors
+                        )
+                        Button(
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        if (mode == 0) onLogin(email, password) else onRegister(email, password)
+                                    }
+                                    busy = false
+                                    val success = if (mode == 0) {
+                                        tr("ورود با موفقیت انجام شد.", "Signed in.")
+                                    } else {
+                                        tr("حساب ساخته شد. برای فعال شدن اشتراک، پرداخت را انجام دهید و منتظر تأیید بمانید.", "Account created. Pay and wait for approval to activate your subscription.")
+                                    }
+                                    loginFeedback = result ?: success
+                                }
+                            },
+                            enabled = email.isNotBlank() && (if (mode == 0) password.isNotBlank() else password.length >= 8) && !busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                if (mode == 0) tr("ورود", "Sign in") else tr("ساخت حساب جدید", "Create account"),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (mode == 0) {
+                            TextButton(onClick = { mode = 2; resetFeedback = "" }) {
+                                Text(tr("فراموشی رمز عبور", "Forgot password?"), color = LicenseGreen)
                             }
-                        },
-                        enabled = email.isNotBlank() && password.isNotBlank() && !busy,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text(tr("ورود"), fontWeight = FontWeight.Bold) }
-                    OutlinedButton(
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) { onRegister(email, password) }
-                                busy = false
-                                loginFeedback = result ?: tr("حساب ساخته شد. برای فعال شدن اشتراک، پرداخت را انجام دهید و منتظر تأیید بمانید.")
-                            }
-                        },
-                        enabled = email.isNotBlank() && password.length >= 8 && !busy,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text(tr("ساخت حساب جدید"), color = LicenseText) }
-                    if (loginFeedback.isNotBlank()) Text(loginFeedback, color = LicenseMuted, fontSize = 13.sp)
+                        }
+                        if (loginFeedback.isNotBlank()) Text(loginFeedback, color = LicenseMuted, fontSize = 13.sp)
+                    }
                 }
             }
             Card(

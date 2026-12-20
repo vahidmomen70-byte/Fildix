@@ -19,6 +19,7 @@ const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60 * 1000;
 const PLAN_DAYS = { monthly: 30, quarterly: 90, semiannual: 180, yearly: 365 };
 const PLAN_LABELS = { monthly: "Monthly", quarterly: "Quarterly", semiannual: "Semiannual", yearly: "Yearly" };
+const RESET_CODE_MS = 30 * 60 * 1000;
 const GENERIC_LOGIN_FAIL = "ایمیل یا رمز عبور اشتباه است.";
 const DEVICE_RE = /^[0-9a-f]{64}$/;
 
@@ -180,9 +181,57 @@ async function handleRegister(request, env) {
   return json({ ok: true });
 }
 
+// Public password reset. The app asks for a reset; the admin issues a code by hand.
+async function handleReset(request, env, url) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const email = String(body.email || "").trim().toLowerCase();
+
+  if (url.pathname === "/reset/request") {
+    // Same answer whether or not the email exists, so nobody can check which emails are registered.
+    if (email) {
+      await env.DB.prepare("UPDATE accounts SET reset_requested_at = ? WHERE email = ?").bind(Date.now(), email).run();
+    }
+    return json({ ok: true, message: "درخواست برای مدیر ثبت شد. پس از تأیید، کد بازیابی به شما داده می‌شود." });
+  }
+
+  const code = String(body.code || "").trim();
+  const password = String(body.password || "");
+  const invalid = "کد نامعتبر است یا منقضی شده است.";
+  if (password.length < 8 || password.length > 128) {
+    return json({ ok: false, message: "رمز باید بین ۸ تا ۱۲۸ کاراکتر باشد." }, 400);
+  }
+  const row = await env.DB.prepare(
+    "SELECT reset_code_hash, reset_expires, failed_logins, locked_until FROM accounts WHERE email = ?"
+  ).bind(email).first();
+  if (!row || !row.reset_code_hash) return json({ ok: false, message: invalid }, 400);
+  if ((row.locked_until || 0) > Date.now()) {
+    return json({ ok: false, message: "چند بار کد اشتباه وارد شده. کمی بعد دوباره تلاش کنید." }, 429);
+  }
+  if ((row.reset_expires || 0) < Date.now()) return json({ ok: false, message: invalid }, 400);
+  if (!(await verifyPassword(code, row.reset_code_hash))) {
+    const fails = (row.failed_logins || 0) + 1;
+    await env.DB.prepare("UPDATE accounts SET failed_logins = ?, locked_until = ? WHERE email = ?")
+      .bind(fails, fails >= LOCK_AFTER ? Date.now() + LOCK_MS : 0, email).run();
+    return json({ ok: false, message: invalid }, 400);
+  }
+  const hash = await hashPassword(password);
+  await env.DB.prepare(
+    "UPDATE accounts SET password_hash = ?, reset_code_hash = NULL, reset_expires = 0, reset_requested_at = 0, failed_logins = 0, locked_until = 0 WHERE email = ?"
+  ).bind(hash, email).run();
+  return json({ ok: true, message: "رمز با موفقیت تغییر کرد. حالا وارد شوید." });
+}
+
 async function handleAdmin(request, env, url) {
   if (!isAdmin(request, env)) return json({ ok: false, message: "دسترسی مجاز نیست." }, 401);
   const now = Date.now();
+
+  if (request.method === "GET" && url.pathname === "/admin/accounts") {
+    const rows = await env.DB.prepare(
+      "SELECT a.email, a.plan, a.expires_at, a.disabled, a.created_at, a.reset_requested_at, (SELECT COUNT(*) FROM account_devices d WHERE d.account_id = a.id) AS devices FROM accounts a ORDER BY a.created_at DESC LIMIT 1000"
+    ).all();
+    return json({ ok: true, accounts: rows.results || [] });
+  }
 
   if (request.method === "GET" && url.pathname === "/admin/account") {
     const email = String(url.searchParams.get("email") || "").trim().toLowerCase();
@@ -199,6 +248,19 @@ async function handleAdmin(request, env, url) {
   if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
   const email = String(body.email || "").trim().toLowerCase();
   if (!email) return json({ ok: false, message: "ایمیل لازم است." }, 400);
+
+  if (url.pathname === "/admin/reset-code") {
+    const exists = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
+    if (!exists) return json({ ok: false, message: "حسابی با این ایمیل پیدا نشد." }, 404);
+    const random = crypto.getRandomValues(new Uint32Array(1))[0];
+    const code = String(100000 + (random % 900000));
+    const expiresAt = now + RESET_CODE_MS;
+    const hash = await hashPassword(code);
+    await env.DB.prepare(
+      "UPDATE accounts SET reset_code_hash = ?, reset_expires = ?, reset_requested_at = 0, failed_logins = 0, locked_until = 0 WHERE email = ?"
+    ).bind(hash, expiresAt, email).run();
+    return json({ ok: true, code, expiresAt });
+  }
 
   if (url.pathname === "/admin/create") {
     const password = String(body.password || "");
@@ -272,6 +334,14 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:13px;background:#f1efe8;
 <button onclick="call('/admin/disable',{email:v('q_email'),disabled:true})">غیرفعال کردن</button>
 <button onclick="call('/admin/disable',{email:v('q_email'),disabled:false})">فعال کردن</button>
 <button onclick="call('/admin/reset-devices',{email:v('q_email')})">ریست دستگاه‌ها</button></div>
+<div class="card"><h2>کد بازیابی رمز</h2>
+<input id="r_email" placeholder="ایمیل" dir="ltr">
+<button onclick="call('/admin/reset-code',{email:v('r_email')})">ساخت کد بازیابی</button>
+<p style="font-size:13px">کد را همین‌جا بسازید و برای کاربر بفرستید. کد ۳۰ دقیقه معتبر است.</p></div>
+<div class="card"><h2>همه‌ی حساب‌ها</h2>
+<button onclick="loadAccounts()">نمایش لیست</button>
+<p style="font-size:13px">روی هر حساب بزنید تا ایمیلش در بخش‌های بالا پر شود.</p>
+<div id="list"></div></div>
 <div class="card"><pre id="out">آماده</pre></div>
 <script>
 function v(id){return document.getElementById(id).value.trim();}
@@ -285,6 +355,23 @@ function call(path, data, method){
     document.getElementById('out').textContent = 'خطا: ' + e;
   });
 }
+function loadAccounts(){
+  var token = document.getElementById('token').value.trim();
+  fetch('/admin/accounts', {headers: {authorization: 'Bearer ' + token}}).then(function(r){ return r.json(); }).then(function(j){
+    var box = document.getElementById('list');
+    box.textContent = '';
+    if (!j.ok) { box.textContent = j.message; return; }
+    if (!j.accounts.length) { box.textContent = 'حسابی وجود ندارد.'; return; }
+    j.accounts.forEach(function(a){
+      var row = document.createElement('div');
+      row.style.cssText = 'border-top:1px solid #d9d4c7;padding:8px 0;cursor:pointer;font-size:14px';
+      var status = a.disabled ? 'غیرفعال' : (a.expires_at > Date.now() ? 'فعال تا ' + new Date(a.expires_at).toLocaleDateString('fa-IR') : 'بدون اشتراک یا منقضی');
+      row.textContent = a.email + ' | ' + (a.plan || '-') + ' | ' + status + ' | دستگاه: ' + a.devices + (a.reset_requested_at ? ' | درخواست بازیابی' : '');
+      row.onclick = function(){ ['q_email','s_email','r_email'].forEach(function(id){ document.getElementById(id).value = a.email; }); };
+      box.appendChild(row);
+    });
+  }).catch(function(e){ document.getElementById('list').textContent = 'خطا: ' + e; });
+}
 </script></body></html>`;
 
 export default {
@@ -297,6 +384,9 @@ export default {
     if (url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
     if (request.method === "POST" && url.pathname === "/login") return handleLogin(request, env);
     if (request.method === "POST" && url.pathname === "/register") return handleRegister(request, env);
+    if (request.method === "POST" && (url.pathname === "/reset/request" || url.pathname === "/reset/confirm")) {
+      return handleReset(request, env, url);
+    }
 
     if (request.method !== "POST" || url.pathname !== "/activate") {
       return json({ ok: false, message: "Not found" }, 404);

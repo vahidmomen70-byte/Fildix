@@ -39,6 +39,8 @@ object LicenseManager {
     // Account login endpoint (server/license-worker, POST /login).
     private const val LOGIN_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/login"
     private const val REGISTER_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/register"
+    private const val RESET_REQUEST_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/request"
+    private const val RESET_CONFIRM_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/confirm"
     private const val ACCOUNT_EMAIL_KEY = "account_email"
 
     // Public verification key only. Never include the private signing key in the APK or repository.
@@ -122,6 +124,29 @@ nQIDAQAB
             return tr("برای ساخت حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
         }
         return if (reply.optBoolean("ok", false)) null else reply.optString("message", tr("ثبت حساب انجام نشد."))
+    }
+
+    /** Asks the admin for a reset code. Returns (ok, message to show). */
+    fun requestReset(email: String): Pair<Boolean, String> {
+        val reply = try {
+            postJson(RESET_REQUEST_URL, JSONObject().put("email", email.trim().lowercase()))
+        } catch (_: Exception) {
+            return false to tr("برای این کار به اینترنت نیاز است. اتصال را بررسی کنید.", "An internet connection is needed. Check your connection.")
+        }
+        return reply.optBoolean("ok", false) to reply.optString("message", tr("درخواست انجام نشد.", "The request failed."))
+    }
+
+    /** Sets a new password with the code from the admin. Returns (ok, message to show). */
+    fun confirmReset(email: String, code: String, password: String): Pair<Boolean, String> {
+        val reply = try {
+            postJson(
+                RESET_CONFIRM_URL,
+                JSONObject().put("email", email.trim().lowercase()).put("code", code.trim()).put("password", password)
+            )
+        } catch (_: Exception) {
+            return false to tr("برای این کار به اینترنت نیاز است. اتصال را بررسی کنید.", "An internet connection is needed. Check your connection.")
+        }
+        return reply.optBoolean("ok", false) to reply.optString("message", tr("تغییر رمز انجام نشد.", "Password change failed."))
     }
 
     private fun postJson(url: String, body: JSONObject): JSONObject {
