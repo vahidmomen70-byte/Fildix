@@ -70,6 +70,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -100,7 +101,7 @@ import com.fieldix.app.licensing.LicenseScreen
 private var activeThemeKey by mutableStateOf("desert")
 
 /** One complete palette for a theme. */
-private data class ThemePalette(
+internal data class ThemePalette(
     val isDark: Boolean,
     val navy: Color,      // screen background
     val card: Color,      // card surface
@@ -128,7 +129,7 @@ private val THEMES: Map<String, ThemePalette> = mapOf(
     "s_mist" to ThemePalette(false, argb(0xFFDDE7FF), argb(0xFFFFFFFF), argb(0xFFF5D9FF), argb(0xFF4F6BED), argb(0xFFDDE7FF), argb(0xFF1F2A44), argb(0xFF1F2A44), argb(0xFF667391)),
 )
 private val DEFAULT_THEME = "desert"
-private fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
+internal fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
 private val Navy: Color get() = pal().navy
 private val CardSurface: Color get() = pal().card
 private val MenuCardSurface: Color get() = pal().menuCard
@@ -155,17 +156,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val scheme = if (pal().isDark) darkColorScheme(
-                primary = MineralGreen, onPrimary = Color(0xFF102A43),
+                primary = MineralGreen, onPrimary = OnAccent,
                 secondary = Color(0xFF4D7188), onSecondary = Color.White,
                 background = FormBackground, onBackground = LightText,
                 surface = CardSurface, onSurface = LightText,
-                surfaceVariant = Color(0xFF263746), onSurfaceVariant = SecondaryText
+                surfaceVariant = pal().menuCard, onSurfaceVariant = SecondaryText
             ) else lightColorScheme(
-                primary = MineralGreen, onPrimary = Color.White,
+                primary = MineralGreen, onPrimary = OnAccent,
                 secondary = Color(0xFF1D4966), onSecondary = Color.White,
                 background = FormBackground, onBackground = LightText,
                 surface = CardSurface, onSurface = LightText,
-                surfaceVariant = Color(0xFFDCE7EC), onSurfaceVariant = SecondaryText
+                surfaceVariant = pal().menuCard, onSurfaceVariant = SecondaryText
             )
             MaterialTheme(
                 colorScheme = scheme,
@@ -799,7 +800,7 @@ private fun HomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF155E75)))),
+                    .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f)))),
                 contentAlignment = Alignment.Center
             ) { StrataMark() }
             Spacer(Modifier.width(12.dp))
@@ -830,7 +831,7 @@ private fun HomeScreen(
         ) {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF155E75), Color(0xFF1E3A8A))))
+                    .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f), lerp(MineralGreen, Color.Black, 0.5f))))
                     .drawBehind {
                         val step = 22.dp.toPx()
                         var x = -size.height
@@ -2298,7 +2299,7 @@ private fun PointDetailsScreen(
                         DetailLine("Colour Modifier", row.colourModifier)
                         DetailLine("Contact", row.contact)
                         ConfirmDeleteButton(tr("حذف رکورد سنگ‌شناسی"), tr("حذف رکورد؟"), tr("فقط همین رکورد سنگ‌شناسی حذف می‌شود."), { onDeleteLithology(row.id) })
-                        HorizontalDivider(color = Color(0xFFD5E0E5))
+                        HorizontalDivider(color = SecondaryText.copy(alpha = 0.3f))
                     }
                 }
             }
@@ -2564,7 +2565,7 @@ private fun isLeap(year: Int): Boolean =
     year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
 
 /** Text colour for content placed on the accent colour. */
-private val OnAccent: Color get() = if (pal().isDark) Color(0xFF102A43) else Color.White
+internal val OnAccent: Color get() = if (pal().isDark) Color(0xFF102A43) else Color.White
 
 @Composable
 private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
