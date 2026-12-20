@@ -360,6 +360,13 @@ private fun FieldixApp() {
         if (savedReferences != null) FieldixReferenceData.setImported(savedReferences)
     }
     var licenseStatus by remember { mutableStateOf(LicenseManager.getStatus(context)) }
+    // Open the app without asking for the password again: fetch a fresh code with the saved session.
+    LaunchedEffect(Unit) {
+        if (!licenseStatus.isValid) {
+            val refreshed = withContext(Dispatchers.IO) { LicenseManager.refreshSession(context) }
+            if (refreshed) licenseStatus = LicenseManager.getStatus(context)
+        }
+    }
     var draftWaypoint by remember { mutableStateOf<Waypoint?>(null) }
     val pendingLithology = remember { mutableStateListOf<LithologyRecord>() }
     val pendingMinAlt = remember { mutableStateListOf<MinAltRecord>() }
@@ -464,6 +471,10 @@ private fun FieldixApp() {
                 onRegister = { email, password -> LicenseManager.register(email, password) },
                 onRequestReset = { email -> LicenseManager.requestReset(email) },
                 onConfirmReset = { email, code, password -> LicenseManager.confirmReset(email, code, password) },
+                onLogout = {
+                    LicenseManager.logout(context)
+                    licenseStatus = LicenseManager.getStatus(context)
+                },
                 onActivate = { code ->
                     val result = LicenseManager.activate(context, code)
                     licenseStatus = LicenseManager.getStatus(context)
