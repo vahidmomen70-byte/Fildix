@@ -14,7 +14,7 @@ nQIDAQAB
 -----END PUBLIC KEY-----`;
 
 const MAX_DEVICES = 2;
-const PBKDF2_ITERATIONS = 100000;
+const PBKDF2_ITERATIONS = 10000;
 const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60 * 1000;
 const PLAN_DAYS = { monthly: 30, quarterly: 90, semiannual: 180, yearly: 365 };
