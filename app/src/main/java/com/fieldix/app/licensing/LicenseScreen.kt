@@ -358,7 +358,7 @@ fun LicenseScreen(
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("تماس با مدیر", "Contact the admin"), color = LicenseText, fontWeight = FontWeight.Bold)
+                Text(tr("تماس با پشتیبانی", "Contact support"), color = LicenseText, fontWeight = FontWeight.Bold)
                 SelectionContainer { Text(ADMIN_EMAIL, color = LicenseGreen) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
