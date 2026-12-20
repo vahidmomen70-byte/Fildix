@@ -46,10 +46,12 @@ fun LicenseScreen(
     onRegister: (String, String) -> String?,
     onRequestReset: (String) -> Pair<Boolean, String>,
     onConfirmReset: (String, String, String) -> Pair<Boolean, String>,
+    onLogout: () -> Unit,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var email by remember { mutableStateOf(LicenseManager.savedEmail(context)) }
     var password by remember { mutableStateOf("") }
     var loginFeedback by remember { mutableStateOf("") }
     var resetFeedback by remember { mutableStateOf("") }
@@ -60,7 +62,6 @@ fun LicenseScreen(
     var deviceId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     LaunchedEffect(Unit) { deviceId = LicenseManager.getDeviceId(context) }
 
@@ -346,6 +347,11 @@ fun LicenseScreen(
             fontSize = 12.sp
         )
 
+        if (LicenseManager.savedEmail(context).isNotBlank()) {
+            TextButton(onClick = onLogout) {
+                Text(tr("خروج از حساب", "Sign out"), color = LicenseMuted)
+            }
+        }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
             Text(tr("بازگشت"), color = LicenseText)
         }

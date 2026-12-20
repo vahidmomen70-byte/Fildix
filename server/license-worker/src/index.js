@@ -95,6 +95,11 @@ async function issueCode(payload, env) {
   return payloadB64 + "." + bytesToB64url(signature);
 }
 
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 async function handleLogin(request, env) {
   const body = await readJson(request);
   if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
@@ -150,8 +155,12 @@ async function handleLogin(request, env) {
     issuedAt: now,
     expiresAt: account.expires_at,
   };
+  // A session token lets this device get new codes later without the password. Only its hash is stored.
+  const sessionToken = bytesToB64url(crypto.getRandomValues(new Uint8Array(32)));
+  await env.DB.prepare("INSERT INTO sessions (token_hash, account_id, device_id, created_at) VALUES (?, ?, ?, ?)")
+    .bind(await sha256Hex(sessionToken), account.id, deviceId, now).run();
   const code = await issueCode(payload, env);
-  return json({ ok: true, code, expiresAt: account.expires_at, plan: payload.edition });
+  return json({ ok: true, code, expiresAt: account.expires_at, plan: payload.edition, sessionToken });
 }
 
 // Public sign-up. Creates an account with no subscription; access only starts when an admin adds one.
@@ -220,6 +229,47 @@ async function handleReset(request, env, url) {
     "UPDATE accounts SET password_hash = ?, reset_code_hash = NULL, reset_expires = 0, reset_requested_at = 0, failed_logins = 0, locked_until = 0 WHERE email = ?"
   ).bind(hash, email).run();
   return json({ ok: true, message: "رمز با موفقیت تغییر کرد. حالا وارد شوید." });
+}
+
+// Refreshes a license code with a session token, or ends the session.
+async function handleSession(request, env, url) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const token = String(body.token || "");
+  if (!token || token.length > 200) return reject("نشست معتبر نیست.");
+  const tokenHash = await sha256Hex(token);
+
+  if (url.pathname === "/session/logout") {
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+    return json({ ok: true });
+  }
+
+  const deviceId = String(body.deviceId || "").trim();
+  if (!DEVICE_RE.test(deviceId)) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const session = await env.DB.prepare("SELECT account_id, device_id FROM sessions WHERE token_hash = ?")
+    .bind(tokenHash).first();
+  if (!session || session.device_id !== deviceId) return reject("نشست منقضی شده است. دوباره وارد شوید.");
+  const account = await env.DB.prepare("SELECT * FROM accounts WHERE id = ?").bind(session.account_id).first();
+  const now = Date.now();
+  if (!account || account.disabled) return reject("این حساب غیرفعال است.");
+  if (!account.expires_at || account.expires_at <= now) {
+    return reject("اشتراک این حساب فعال نیست یا تمام شده است. برای تمدید با پشتیبانی تماس بگیرید.");
+  }
+  const registered = await env.DB.prepare("SELECT 1 AS found FROM account_devices WHERE account_id = ? AND device_id = ?")
+    .bind(account.id, deviceId).first();
+  if (!registered) return reject("این دستگاه دیگر به حساب متصل نیست. دوباره وارد شوید.");
+
+  const payload = {
+    product: "FIELDIX",
+    licenseId: "ACC-" + account.id,
+    edition: PLAN_LABELS[account.plan] || "Subscription",
+    deviceIds: [deviceId],
+    deviceId,
+    issuedAt: now,
+    expiresAt: account.expires_at,
+  };
+  const code = await issueCode(payload, env);
+  return json({ ok: true, code, expiresAt: account.expires_at, plan: payload.edition });
 }
 
 async function handleAdmin(request, env, url) {
@@ -386,6 +436,9 @@ export default {
     if (request.method === "POST" && url.pathname === "/register") return handleRegister(request, env);
     if (request.method === "POST" && (url.pathname === "/reset/request" || url.pathname === "/reset/confirm")) {
       return handleReset(request, env, url);
+    }
+    if (request.method === "POST" && (url.pathname === "/session/refresh" || url.pathname === "/session/logout")) {
+      return handleSession(request, env, url);
     }
 
     if (request.method !== "POST" || url.pathname !== "/activate") {

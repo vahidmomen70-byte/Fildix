@@ -41,6 +41,9 @@ object LicenseManager {
     private const val REGISTER_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/register"
     private const val RESET_REQUEST_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/request"
     private const val RESET_CONFIRM_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/confirm"
+    private const val SESSION_REFRESH_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/refresh"
+    private const val SESSION_LOGOUT_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/logout"
+    private const val SESSION_TOKEN_KEY = "session_token"
     private const val ACCOUNT_EMAIL_KEY = "account_email"
 
     // Public verification key only. Never include the private signing key in the APK or repository.
@@ -112,6 +115,7 @@ nQIDAQAB
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(LICENSE_KEY, code)
             .putString(ACCOUNT_EMAIL_KEY, email.trim().lowercase())
+            .putString(SESSION_TOKEN_KEY, reply.optString("sessionToken", ""))
             .apply()
         return null
     }
@@ -124,6 +128,42 @@ nQIDAQAB
             return tr("برای ساخت حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
         }
         return if (reply.optBoolean("ok", false)) null else reply.optString("message", tr("ثبت حساب انجام نشد."))
+    }
+
+    /** The email of the last signed-in account, used to pre-fill the sign-in form. */
+    fun savedEmail(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ACCOUNT_EMAIL_KEY, "").orEmpty()
+
+    /** Gets a new code with the saved session, without asking for the password. Returns true when a valid code was stored. */
+    fun refreshSession(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = prefs.getString(SESSION_TOKEN_KEY, "").orEmpty()
+        if (token.isBlank()) return false
+        val reply = try {
+            postJson(SESSION_REFRESH_URL, JSONObject().put("token", token).put("deviceId", getDeviceId(context)))
+        } catch (_: Exception) {
+            return false
+        }
+        if (!reply.optBoolean("ok", false)) return false
+        val code = reply.optString("code", "")
+        if (verify(context, code) == null) return false
+        prefs.edit().putString(LICENSE_KEY, code).apply()
+        return true
+    }
+
+    /** Signs out on this device: forgets the session and the stored code. The email stays for the next sign-in. */
+    fun logout(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = prefs.getString(SESSION_TOKEN_KEY, "").orEmpty()
+        prefs.edit().remove(SESSION_TOKEN_KEY).remove(LICENSE_KEY).apply()
+        if (token.isNotBlank()) {
+            Thread {
+                try {
+                    postJson(SESSION_LOGOUT_URL, JSONObject().put("token", token))
+                } catch (_: Exception) {
+                }
+            }.start()
+        }
     }
 
     /** Asks the admin for a reset code. Returns (ok, message to show). */
