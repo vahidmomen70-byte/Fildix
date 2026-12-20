@@ -461,6 +461,7 @@ private fun FieldixApp() {
                     licenseStatus = LicenseManager.getStatus(context)
                     result
                 },
+                onRegister = { email, password -> LicenseManager.register(email, password) },
                 onActivate = { code ->
                     val result = LicenseManager.activate(context, code)
                     licenseStatus = LicenseManager.getStatus(context)
