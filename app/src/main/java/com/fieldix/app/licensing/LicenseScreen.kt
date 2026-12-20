@@ -33,7 +33,6 @@ import android.net.Uri
 
 private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
 private const val ADMIN_PHONE = "09358192378"
-private const val ADMIN_PHONE_INTL = "989358192378"
 private const val ADMIN_TELEGRAM = "fildix"
 import androidx.compose.ui.unit.sp
 
@@ -383,13 +382,6 @@ fun LicenseScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text(tr("تماس", "Call")) }
-                    Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$ADMIN_PHONE_INTL"))
-                            runCatching { context.startActivity(intent) }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("واتساپ", "WhatsApp")) }
                     OutlinedButton(
                         onClick = { clipboard.setText(AnnotatedString(ADMIN_PHONE)) },
                         modifier = Modifier.weight(1f)
