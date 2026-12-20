@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 
-private const val ADMIN_EMAIL = "vahidmomen90@gmail.com"
+private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
 import androidx.compose.ui.unit.sp
 
 private val LicenseNavy = Color(0xFF111820)
