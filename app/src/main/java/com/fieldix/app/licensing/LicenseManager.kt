@@ -30,8 +30,7 @@ object LicenseManager {
     private const val PREFS = "fieldix_license"
     private const val LICENSE_KEY = "signed_license"
     private const val DEVICE_KEY = "installation_device_id"
-    private const val TRIAL_START_KEY = "trial_started_at"
-    private const val TRIAL_DAYS = 7L
+    private const val TRIAL_USED_KEY = "trial_used"
     private const val DAY_MS = 24L * 60L * 60L * 1000L
     // Activation server endpoint (server/license-worker). Leave blank to use offline activation only.
     private const val LICENSE_SERVER_URL = ""
@@ -43,6 +42,7 @@ object LicenseManager {
     private const val RESET_CONFIRM_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/confirm"
     private const val SESSION_REFRESH_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/refresh"
     private const val SESSION_LOGOUT_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/logout"
+    private const val TRIAL_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/trial/start"
     private const val SESSION_TOKEN_KEY = "session_token"
     private const val ACCOUNT_EMAIL_KEY = "account_email"
 
@@ -152,6 +152,27 @@ nQIDAQAB
     }
 
     /** Signs out on this device: forgets the session and the stored code. The email stays for the next sign-in. */
+    // Asks the server for this device's one-time trial code. The server refuses a device that already had one.
+    fun startTrial(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getString(LICENSE_KEY, null).isNullOrBlank()) return false
+        val reply = try {
+            postJson(TRIAL_URL, JSONObject().put("deviceId", getDeviceId(context)))
+        } catch (_: Exception) {
+            return false
+        }
+        if (reply.optBoolean("ok", false)) {
+            val code = reply.optString("code", "")
+            if (verify(context, code) == null) return false
+            prefs.edit().putString(LICENSE_KEY, code).putBoolean(TRIAL_USED_KEY, true).apply()
+            return true
+        }
+        if (reply.optString("error") == "trial_used") {
+            prefs.edit().putBoolean(TRIAL_USED_KEY, true).apply()
+        }
+        return false
+    }
+
     fun logout(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val token = prefs.getString(SESSION_TOKEN_KEY, "").orEmpty()
@@ -249,20 +270,26 @@ nQIDAQAB
     fun getStatus(context: Context): LicenseStatus {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        var trialStart = prefs.getLong(TRIAL_START_KEY, 0L)
-        if (trialStart <= 0L) {
-            trialStart = now
-            prefs.edit().putLong(TRIAL_START_KEY, trialStart).apply()
-        }
-
         val code = prefs.getString(LICENSE_KEY, null)
         if (!code.isNullOrBlank()) {
             val payload = verify(context, code)
             if (payload != null) {
+                val edition = payload.optString("edition", "Standard")
+                if (edition == "Trial") {
+                    val trialEnd = payload.optLong("expiresAt", 0L)
+                    val remaining = ((trialEnd - now) / DAY_MS) + 1L
+                    return LicenseStatus(
+                        isValid = false,
+                        message = tr("نسخه آزمایشی فعال است؛ $remaining روز تا پایان دوره باقی مانده است.", "Trial is active; $remaining days remain."),
+                        isTrial = true,
+                        trialEndsAt = trialEnd,
+                        canCollect = true
+                    )
+                }
                 return LicenseStatus(
                     isValid = true,
                     licenseId = payload.optString("licenseId"),
-                    edition = payload.optString("edition", "Standard"),
+                    edition = edition,
                     expiresAt = payload.optLong("expiresAt", 0L),
                     message = tr("لایسنس با موفقیت تأیید شده است."),
                     canCollect = true
@@ -270,22 +297,17 @@ nQIDAQAB
             }
         }
 
-        val trialEnd = trialStart + TRIAL_DAYS * DAY_MS
-        if (now < trialEnd) {
-            val remaining = ((trialEnd - now) / DAY_MS) + 1L
+        // No valid code: the trial either ran out, or this device has not got one yet (needs internet once).
+        if (!code.isNullOrBlank() || prefs.getBoolean(TRIAL_USED_KEY, false)) {
             return LicenseStatus(
                 isValid = false,
-                message = tr("نسخه آزمایشی فعال است؛ $remaining روز تا پایان دوره باقی مانده است.", "Trial is active; $remaining days remain."),
-                isTrial = true,
-                trialEndsAt = trialEnd,
-                canCollect = true
+                message = tr("دوره‌ی آزمایشی تمام شده است. برای ادامه برداشت، لایسنس را فعال کنید. اطلاعات قبلی و خروجی Excel همچنان در دسترس هستند."),
+                canCollect = false
             )
         }
-
         return LicenseStatus(
             isValid = false,
-            message = tr("دوره آزمایشی ۱۴ روزه پایان یافته است. برای ادامه برداشت، لایسنس را فعال کنید. اطلاعات قبلی و خروجی Excel همچنان در دسترس هستند."),
-            trialEndsAt = trialEnd,
+            message = tr("برای شروع دوره‌ی آزمایشی ۸ روزه، یک‌بار به اینترنت وصل شوید."),
             canCollect = false
         )
     }

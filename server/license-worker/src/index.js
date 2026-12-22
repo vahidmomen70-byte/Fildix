@@ -22,6 +22,7 @@ const PLAN_LABELS = { monthly: "Monthly", quarterly: "Quarterly", semiannual: "S
 const RESET_CODE_MS = 30 * 60 * 1000;
 const GENERIC_LOGIN_FAIL = "ایمیل یا رمز عبور اشتباه است.";
 const DEVICE_RE = /^[0-9a-f]{64}$/;
+const TRIAL_MS = 8 * 24 * 60 * 60 * 1000;
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json; charset=utf-8" } });
@@ -98,6 +99,38 @@ async function issueCode(payload, env) {
 async function sha256Hex(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// One free trial per device. The server remembers each device, so reinstalling the app does not start a new one.
+const TRIAL_USED_MESSAGE = "این دستگاه قبلاً دوره‌ی آزمایشی را استفاده کرده است.";
+
+async function handleTrial(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const deviceId = String(body.deviceId || "").trim();
+  if (!DEVICE_RE.test(deviceId)) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+
+  const used = await env.DB.prepare("SELECT device_id FROM trials WHERE device_id = ?").bind(deviceId).first();
+  if (used) return json({ ok: false, error: "trial_used", message: TRIAL_USED_MESSAGE }, 409);
+
+  const now = Date.now();
+  const payload = {
+    product: "FIELDIX",
+    licenseId: "TRIAL-" + deviceId.slice(0, 16),
+    edition: "Trial",
+    deviceIds: [deviceId],
+    deviceId,
+    issuedAt: now,
+    expiresAt: now + TRIAL_MS,
+  };
+  const code = await issueCode(payload, env);
+  // Recording the device is what blocks a second trial. INSERT OR IGNORE keeps two parallel requests from both succeeding.
+  const result = await env.DB.prepare("INSERT OR IGNORE INTO trials (device_id, started_at) VALUES (?, ?)")
+    .bind(deviceId, now).run();
+  if (!result.meta || result.meta.changes !== 1) {
+    return json({ ok: false, error: "trial_used", message: TRIAL_USED_MESSAGE }, 409);
+  }
+  return json({ ok: true, code, expiresAt: payload.expiresAt });
 }
 
 async function handleLogin(request, env) {
@@ -432,6 +465,7 @@ export default {
       return new Response(ADMIN_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
     if (url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
+    if (request.method === "POST" && url.pathname === "/trial/start") return handleTrial(request, env);
     if (request.method === "POST" && url.pathname === "/login") return handleLogin(request, env);
     if (request.method === "POST" && url.pathname === "/register") return handleRegister(request, env);
     if (request.method === "POST" && (url.pathname === "/reset/request" || url.pathname === "/reset/confirm")) {

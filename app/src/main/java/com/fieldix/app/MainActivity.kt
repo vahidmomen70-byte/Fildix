@@ -370,7 +370,8 @@ private fun FieldixApp() {
     LaunchedEffect(Unit) {
         if (!licenseStatus.isValid) {
             val refreshed = withContext(Dispatchers.IO) { LicenseManager.refreshSession(context) }
-            if (refreshed) licenseStatus = LicenseManager.getStatus(context)
+            if (!refreshed) withContext(Dispatchers.IO) { LicenseManager.startTrial(context) }
+            licenseStatus = LicenseManager.getStatus(context)
         }
     }
     var draftWaypoint by remember { mutableStateOf<Waypoint?>(null) }
