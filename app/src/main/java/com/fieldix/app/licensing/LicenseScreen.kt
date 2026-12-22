@@ -65,7 +65,6 @@ fun LicenseScreen(
     var deletePassword by remember { mutableStateOf("") }
     var deleteError by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var loginFeedback by remember { mutableStateOf("") }
     var resetFeedback by remember { mutableStateOf("") }
