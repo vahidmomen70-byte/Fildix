@@ -11,8 +11,8 @@ android {
         applicationId = "com.fieldix.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
     }
     signingConfigs {
         val ks = System.getenv("FIELDIX_KEYSTORE_FILE")
