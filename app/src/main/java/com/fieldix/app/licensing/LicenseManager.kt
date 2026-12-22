@@ -43,6 +43,7 @@ object LicenseManager {
     private const val SESSION_REFRESH_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/refresh"
     private const val SESSION_LOGOUT_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/logout"
     private const val TRIAL_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/trial/start"
+    private const val DELETE_ACCOUNT_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/account/delete"
     private const val SESSION_TOKEN_KEY = "session_token"
     private const val ACCOUNT_EMAIL_KEY = "account_email"
 
@@ -171,6 +172,26 @@ nQIDAQAB
             prefs.edit().putBoolean(TRIAL_USED_KEY, true).apply()
         }
         return false
+    }
+
+    // Deletes the signed-in account and its devices on the server. Points saved on the phone are kept.
+    fun deleteAccount(context: Context, password: String): Pair<Boolean, String> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val email = prefs.getString(ACCOUNT_EMAIL_KEY, "").orEmpty()
+        if (email.isBlank()) return false to tr("ابتدا وارد حساب شوید.", "Sign in first.")
+        val reply = try {
+            postJson(
+                DELETE_ACCOUNT_URL,
+                JSONObject().put("email", email).put("password", password).put("deviceId", getDeviceId(context))
+            )
+        } catch (_: Exception) {
+            return false to tr("برای حذف حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.", "An internet connection is needed to delete the account.")
+        }
+        if (!reply.optBoolean("ok", false)) {
+            return false to reply.optString("message", tr("حذف حساب انجام نشد.", "The account could not be deleted."))
+        }
+        prefs.edit().remove(LICENSE_KEY).remove(SESSION_TOKEN_KEY).remove(ACCOUNT_EMAIL_KEY).apply()
+        return true to tr("حساب شما حذف شد.", "Your account was deleted.")
     }
 
     fun logout(context: Context) {

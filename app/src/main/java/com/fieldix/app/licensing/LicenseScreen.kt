@@ -55,11 +55,17 @@ fun LicenseScreen(
     onRequestReset: (String) -> Pair<Boolean, String>,
     onConfirmReset: (String, String, String) -> Pair<Boolean, String>,
     onLogout: () -> Unit,
+    onDeleteAccount: (String) -> Pair<Boolean, String>,
     onBack: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
     val context = LocalContext.current
     var email by remember { mutableStateOf(LicenseManager.savedEmail(context)) }
+    var showDelete by remember { mutableStateOf(false) }
+    var deletePassword by remember { mutableStateOf("") }
+    var deleteError by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var password by remember { mutableStateOf("") }
     var loginFeedback by remember { mutableStateOf("") }
     var resetFeedback by remember { mutableStateOf("") }
@@ -409,6 +415,61 @@ fun LicenseScreen(
             TextButton(onClick = onLogout) {
                 Text(tr("خروج از حساب", "Sign out"), color = LicenseMuted)
             }
+            TextButton(onClick = {
+                deletePassword = ""
+                deleteError = ""
+                showDelete = true
+            }) {
+                Text(tr("حذف حساب", "Delete account"), color = LicenseMuted)
+            }
+        }
+        if (showDelete) {
+            AlertDialog(
+                onDismissRequest = { if (!deleting) showDelete = false },
+                title = { Text(tr("حذف حساب", "Delete account")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr(
+                            "حساب و دستگاه‌های متصل به آن حذف می‌شوند. نقاط ثبت‌شده‌ی روی این گوشی باقی می‌مانند. برای تأیید، رمز عبور را وارد کنید.",
+                            "Your account and its linked devices will be deleted. Points saved on this phone stay on it. Enter your password to confirm."
+                        ))
+                        OutlinedTextField(
+                            value = deletePassword,
+                            onValueChange = { deletePassword = it },
+                            label = { Text(tr("رمز عبور", "Password")) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (deleteError.isNotBlank()) {
+                            Text(deleteError, color = Color(0xFFD32F2F))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = deletePassword.isNotBlank() && !deleting,
+                        onClick = {
+                            deleting = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    LicenseManager.deleteAccount(context, deletePassword)
+                                }
+                                deleting = false
+                                if (result.first) {
+                                    showDelete = false
+                                    onLogout()
+                                } else {
+                                    deleteError = result.second
+                                }
+                            }
+                        }
+                    ) { Text(tr("حذف حساب", "Delete account"), color = Color(0xFFD32F2F)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDelete = false }) { Text(tr("انصراف", "Cancel")) }
+                }
+            )
         }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
             Text(tr("بازگشت"), color = LicenseText)

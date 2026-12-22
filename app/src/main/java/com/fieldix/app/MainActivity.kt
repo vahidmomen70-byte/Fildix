@@ -482,6 +482,7 @@ private fun FieldixApp() {
                     LicenseManager.logout(context)
                     licenseStatus = LicenseManager.getStatus(context)
                 },
+                onDeleteAccount = { password -> LicenseManager.deleteAccount(context, password) },
                 onActivate = { code ->
                     val result = LicenseManager.activate(context, code)
                     licenseStatus = LicenseManager.getStatus(context)
