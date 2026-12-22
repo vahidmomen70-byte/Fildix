@@ -133,6 +133,34 @@ async function handleTrial(request, env) {
   return json({ ok: true, code, expiresAt: payload.expiresAt });
 }
 
+// The account owner deletes their own account. The password is required, so a stolen phone alone cannot do it.
+// Trials are kept on purpose: they are per device, and keeping them stops a deleted account from restarting the trial.
+async function handleDeleteAccount(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+  const deviceId = String(body.deviceId || "").trim();
+  if (!email || !password || !DEVICE_RE.test(deviceId)) {
+    return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  }
+  const now = Date.now();
+  const account = await env.DB.prepare("SELECT * FROM accounts WHERE email = ?").bind(email).first();
+  if (!account) return reject(GENERIC_LOGIN_FAIL);
+  if (account.locked_until > now) return reject("حساب موقتاً قفل شده است. چند دقیقه دیگر دوباره امتحان کنید.");
+  const ok = await verifyPassword(password, account.password_hash);
+  if (!ok) {
+    const failed = account.failed_logins + 1;
+    await env.DB.prepare("UPDATE accounts SET failed_logins = ?, locked_until = ? WHERE id = ?")
+      .bind(failed >= LOCK_AFTER ? 0 : failed, failed >= LOCK_AFTER ? now + LOCK_MS : 0, account.id).run();
+    return reject(GENERIC_LOGIN_FAIL);
+  }
+  await env.DB.prepare("DELETE FROM sessions WHERE account_id = ?").bind(account.id).run();
+  await env.DB.prepare("DELETE FROM account_devices WHERE account_id = ?").bind(account.id).run();
+  await env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id).run();
+  return json({ ok: true, message: "حساب شما حذف شد." });
+}
+
 async function handleLogin(request, env) {
   const body = await readJson(request);
   if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
@@ -466,6 +494,7 @@ export default {
     }
     if (url.pathname.startsWith("/admin/")) return handleAdmin(request, env, url);
     if (request.method === "POST" && url.pathname === "/trial/start") return handleTrial(request, env);
+    if (request.method === "POST" && url.pathname === "/account/delete") return handleDeleteAccount(request, env);
     if (request.method === "POST" && url.pathname === "/login") return handleLogin(request, env);
     if (request.method === "POST" && url.pathname === "/register") return handleRegister(request, env);
     if (request.method === "POST" && (url.pathname === "/reset/request" || url.pathname === "/reset/confirm")) {
