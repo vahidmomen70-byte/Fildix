@@ -220,7 +220,7 @@ fun LicenseScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) { Text(tr("درخواست کد بازیابی", "Request reset code"), fontWeight = FontWeight.Bold) }
                         Text(
-                            tr("کد بازیابی را مدیر برای شما می‌فرستد. بعد از دریافت، کد و رمز جدید را وارد کنید.", "The admin sends you a reset code. Enter it with your new password."),
+                            tr("کد بازیابی به ایمیل شما ارسال می‌شود. کد و رمز جدید را وارد کنید.", "A reset code is sent to your email. Enter it with your new password."),
                             color = LicenseMuted,
                             fontSize = 12.sp
                         )

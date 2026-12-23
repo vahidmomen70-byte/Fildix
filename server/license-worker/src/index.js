@@ -23,6 +23,8 @@ const RESET_CODE_MS = 30 * 60 * 1000;
 const GENERIC_LOGIN_FAIL = "ایمیل یا رمز عبور اشتباه است.";
 const DEVICE_RE = /^[0-9a-f]{64}$/;
 const TRIAL_MS = 8 * 24 * 60 * 60 * 1000;
+// Sender for reset emails. The domain must be verified in Resend first.
+const RESET_FROM = "Fildix <noreply@fildix.ir>";
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json; charset=utf-8" } });
@@ -252,6 +254,32 @@ async function handleRegister(request, env) {
 }
 
 // Public password reset. The app asks for a reset; the admin issues a code by hand.
+// Creates a new reset code, stores only its hash, and emails the code through Resend.
+async function issueAndEmailReset(env, email) {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0];
+  const code = String(100000 + (random % 900000));
+  const hash = await hashPassword(code);
+  await env.DB.prepare(
+    "UPDATE accounts SET reset_code_hash = ?, reset_expires = ?, reset_requested_at = 0, failed_logins = 0, locked_until = 0 WHERE email = ?"
+  ).bind(hash, Date.now() + RESET_CODE_MS, email).run();
+  try {
+    const minutes = Math.round(RESET_CODE_MS / 60000);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: RESET_FROM,
+        to: [email],
+        subject: "کد بازیابی رمز فیلدیکس",
+        text: "کد بازیابی رمز شما: " + code + "\n\nاین کد " + minutes + " دقیقه معتبر است. اگر شما درخواست نکرده‌اید، این پیام را نادیده بگیرید.",
+      }),
+    });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
 async function handleReset(request, env, url) {
   const body = await readJson(request);
   if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
@@ -260,9 +288,16 @@ async function handleReset(request, env, url) {
   if (url.pathname === "/reset/request") {
     // Same answer whether or not the email exists, so nobody can check which emails are registered.
     if (email) {
-      await env.DB.prepare("UPDATE accounts SET reset_requested_at = ? WHERE email = ?").bind(Date.now(), email).run();
+      const account = await env.DB.prepare("SELECT id FROM accounts WHERE email = ?").bind(email).first();
+      if (account) {
+        const sent = env.RESEND_API_KEY ? await issueAndEmailReset(env, email) : false;
+        // If the email could not be sent, the admin can still issue a code by hand.
+        if (!sent) {
+          await env.DB.prepare("UPDATE accounts SET reset_requested_at = ? WHERE email = ?").bind(Date.now(), email).run();
+        }
+      }
     }
-    return json({ ok: true, message: "درخواست برای مدیر ثبت شد. پس از تأیید، کد بازیابی به شما داده می‌شود." });
+    return json({ ok: true, message: "اگر این ایمیل در سیستم ثبت شده باشد، کد بازیابی برای آن ارسال می‌شود." });
   }
 
   const code = String(body.code || "").trim();
