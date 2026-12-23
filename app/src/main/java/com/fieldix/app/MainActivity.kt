@@ -184,7 +184,18 @@ class MainActivity : ComponentActivity() {
             ) {
                 Box(Modifier.fillMaxSize()) {
                     StrataBackground()
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { FieldixApp() }
+                    val prefs = remember { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+                    var disclosureAccepted by remember { mutableStateOf(prefs.getBoolean(DATA_DISCLOSURE_KEY, false)) }
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        if (disclosureAccepted) {
+                            FieldixApp()
+                        } else {
+                            DataDisclosureScreen(onAccept = {
+                                prefs.edit().putBoolean(DATA_DISCLOSURE_KEY, true).apply()
+                                disclosureAccepted = true
+                            })
+                        }
+                    }
                 }
             }
         }
