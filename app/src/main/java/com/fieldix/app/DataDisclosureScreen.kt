@@ -38,14 +38,14 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
         Text(
             tr("پیش از شروع", "Before you start"),
             style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground
+            color = pal().text
         )
         Text(
             tr(
                 "فیلدیکس برای کار کردن به چند داده نیاز داره. قبل از ادامه، بدونید:",
                 "Fieldix needs a few kinds of data to work. Before you continue, here is what it uses:"
             ),
-            color = MaterialTheme.colorScheme.onBackground
+            color = pal().text
         )
         Text(
             tr(
@@ -58,12 +58,12 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
                     "• Location (GPS): to record survey points. It stays on your phone and is not sent to the server.\n" +
                     "• Files: Excel exports are made only when you ask, and saved where you choose. Nothing from your phone is sent to the server."
             ),
-            color = MaterialTheme.colorScheme.onBackground
+            color = pal().text
         )
         TextButton(onClick = {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)))
         }) {
-            Text(tr("متن کامل حریم خصوصی", "Full privacy policy"))
+            Text(tr("متن کامل حریم خصوصی", "Full privacy policy"), color = pal().accent)
         }
         Button(
             onClick = onAccept,
