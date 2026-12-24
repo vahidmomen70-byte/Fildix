@@ -2,6 +2,7 @@ package com.fieldix.app
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(pal().navy)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
