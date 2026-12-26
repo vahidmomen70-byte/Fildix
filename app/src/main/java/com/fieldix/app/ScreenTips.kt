@@ -19,39 +19,32 @@ private data class ScreenTip(val title: String, val text: String)
 
 private fun screenTipFor(page: String): ScreenTip? = when (page) {
     "home" -> ScreenTip(
-        tr("صفحه‌ی اصلی", "Home"),
-        tr("برای شروع یک نقطه‌ی جدید، «برداشت نقطه‌ی جدید» را بزنید. نقاط ثبت‌شده و خروجی Excel هم از همین صفحه در دسترس هستند.",
-            "Tap the new point button to start. Recorded points and the Excel export are also here.")
+        "صفحه‌ی اصلی",
+        "برای شروع یک نقطه‌ی جدید، «برداشت نقطه‌ی جدید» را بزنید. نقاط ثبت‌شده و خروجی Excel هم از همین صفحه در دسترس هستند."
     )
     "entry" -> ScreenTip(
-        tr("فرم ثبت نقطه", "Point form"),
-        tr("فرم را بخش به بخش پر کنید. با کشیدن انگشت بین بخش‌ها جابه‌جا می‌شوید. اطلاعات هر بخش ذخیره می‌شود.",
-            "Fill the form section by section. Swipe between sections. Each section keeps its data.")
+        "فرم ثبت نقطه",
+        "فرم را بخش به بخش پر کنید. با کشیدن انگشت بین بخش‌ها جابه‌جا می‌شوید. اطلاعات هر بخش ذخیره می‌شود."
     )
     "recorded" -> ScreenTip(
-        tr("نقاط ثبت‌شده", "Recorded points"),
-        tr("همه‌ی نقاط ذخیره‌شده اینجا هستند. روی هر نقطه بزنید تا جزئیات یا ویرایش را ببینید.",
-            "All saved points are listed here. Tap a point to see its details or edit it.")
+        "نقاط ثبت‌شده",
+        "همه‌ی نقاط ذخیره‌شده اینجا هستند. روی هر نقطه بزنید تا جزئیات یا ویرایش را ببینید."
     )
     "wp" -> ScreenTip(
-        tr("نقطه‌ی برداشت (GPS)", "Waypoint (GPS)"),
-        tr("برای گرفتن موقعیت، دکمه‌ی GPS را بزنید. بهتر است کمی صبر کنید تا دقت مناسب شود.",
-            "Tap the GPS button to get your location. Wait a moment for a good accuracy.")
+        "نقطه‌ی برداشت (GPS)",
+        "برای گرفتن موقعیت، دکمه‌ی GPS را بزنید. بهتر است کمی صبر کنید تا دقت مناسب شود."
     )
     "export" -> ScreenTip(
-        tr("خروجی Excel", "Excel export"),
-        tr("داده‌های ثبت‌شده را در یک فایل Excel بگیرید. فایل با تاریخ امروز نام‌گذاری می‌شود.",
-            "Export recorded data to an Excel file. The file is named with today's date.")
+        "خروجی Excel",
+        "داده‌های ثبت‌شده را در یک فایل Excel بگیرید. فایل با تاریخ امروز نام‌گذاری می‌شود."
     )
     "settings" -> ScreenTip(
-        tr("تنظیمات", "Settings"),
-        tr("زبان، تم و اندازه‌ی نوشته را از اینجا تغییر دهید. تغییرات بلافاصله اعمال می‌شوند.",
-            "Change language, theme and text size here. Changes apply immediately.")
+        "تنظیمات",
+        "زبان، تم و اندازه‌ی نوشته را از اینجا تغییر دهید. تغییرات بلافاصله اعمال می‌شوند."
     )
     "license" -> ScreenTip(
-        tr("لایسنس و حساب", "License and account"),
-        tr("برای فعال‌سازی اشتراک وارد حساب شوید یا حساب بسازید. هر حساب روی تعداد محدودی دستگاه کار می‌کند.",
-            "Sign in or create an account to activate a subscription. An account works on a limited number of devices.")
+        "لایسنس و حساب",
+        "برای فعال‌سازی اشتراک وارد حساب شوید یا حساب بسازید. هر حساب روی تعداد محدودی دستگاه کار می‌کند."
     )
     else -> null
 }
@@ -84,7 +77,7 @@ fun FirstVisitTip(page: String) {
                     visible = false
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = pal().accent, contentColor = pal().navy)
-            ) { Text(tr("متوجه شدم", "Got it")) }
+            ) { Text("متوجه شدم") }
         }
     )
 }

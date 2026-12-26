@@ -39,24 +39,20 @@ private data class OnboardingPage(val title: String, val text: String)
 fun OnboardingScreen(onDone: () -> Unit) {
     val pages = listOf(
         OnboardingPage(
-            tr("به فیلدیکس خوش آمدید", "Welcome to FIELDIX"),
-            tr("ابزار ثبت برداشت صحرایی برای زمین‌شناسان. این راهنما چند دقیقه طول می‌کشد و مراحل اصلی را نشان می‌دهد.",
-                "A field data tool for geologists. This guide takes a few minutes and shows the main steps.")
+            "به فیلدیکس خوش آمدید",
+            "ابزار ثبت برداشت صحرایی برای زمین‌شناسان. این راهنما چند دقیقه طول می‌کشد و مراحل اصلی را نشان می‌دهد."
         ),
         OnboardingPage(
-            tr("ثبت نقطه‌ی برداشت", "Record a point"),
-            tr("از صفحه‌ی اصلی، «برداشت نقطه‌ی جدید» را بزنید و فرم را بخش به بخش پر کنید. با کشیدن انگشت بین بخش‌ها جابه‌جا می‌شوید.",
-                "From the home screen, tap the new point button and fill the form section by section. Swipe between sections.")
+            "ثبت نقطه‌ی برداشت",
+            "از صفحه‌ی اصلی، «برداشت نقطه‌ی جدید» را بزنید و فرم را بخش به بخش پر کنید. با کشیدن انگشت بین بخش‌ها جابه‌جا می‌شوید."
         ),
         OnboardingPage(
-            tr("نقشه، گمانه و خروجی", "Map, drilling and export"),
-            tr("نقاط ثبت‌شده را روی نقشه ببینید، گمانه‌ها را ثبت کنید و همه‌ی داده‌ها را در فایل Excel خروجی بگیرید.",
-                "See recorded points on the map, log drill holes, and export all data to an Excel file.")
+            "گمانه و خروجی",
+            "نقاط ثبت‌شده را ببینید، گمانه‌ها را با نام، ازیموت، شیب و عمق ثبت کنید و همه‌ی داده‌ها را در فایل Excel خروجی بگیرید."
         ),
         OnboardingPage(
-            tr("تنظیمات و حساب", "Settings and account"),
-            tr("زبان، تم و ظاهر را از تنظیمات تغییر دهید. برای فعال‌سازی اشتراک یا مدیریت حساب، بخش لایسنس را ببینید.",
-                "Change language, theme and appearance in Settings. For subscription or account, open the license section.")
+            "تنظیمات و حساب",
+            "زبان، تم و ظاهر را از تنظیمات تغییر دهید. برای فعال‌سازی اشتراک یا مدیریت حساب، بخش لایسنس را ببینید."
         )
     )
     var index by remember { mutableIntStateOf(0) }
@@ -72,7 +68,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDone) {
-                Text(tr("رد کردن", "Skip"), color = pal().secondary)
+                Text("رد کردن", color = pal().secondary)
             }
         }
 
@@ -121,7 +117,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (index > 0) {
                     TextButton(onClick = { index-- }, modifier = Modifier.weight(1f)) {
-                        Text(tr("قبلی", "Back"), color = pal().secondary)
+                        Text("قبلی", color = pal().secondary)
                     }
                 }
                 Button(
@@ -130,7 +126,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = pal().accent, contentColor = pal().navy)
                 ) {
                     Text(
-                        if (last) tr("شروع کار", "Start") else tr("بعدی", "Next"),
+                        if (last) "شروع کار" else "بعدی",
                         fontWeight = FontWeight.Bold
                     )
                 }
