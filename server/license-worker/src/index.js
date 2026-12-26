@@ -188,6 +188,7 @@ async function handleLogin(request, env) {
     return reject(GENERIC_LOGIN_FAIL);
   }
   await env.DB.prepare("UPDATE accounts SET failed_logins = 0, locked_until = 0 WHERE id = ?").bind(account.id).run();
+  if (!account.email_verified) return reject("ایمیل این حساب هنوز تأیید نشده است. از بخش ساخت حساب، کد تأیید را وارد کنید.");
 
   if (!account.expires_at || account.expires_at <= now) {
     return reject("اشتراک این حساب فعال نیست یا تمام شده است. برای تمدید با پشتیبانی تماس بگیرید.");
@@ -227,30 +228,106 @@ async function handleLogin(request, env) {
 }
 
 // Public sign-up. Creates an account with no subscription; access only starts when an admin adds one.
+const VERIFY_SENT = "کد تأیید به ایمیل شما ارسال شد.";
+const VERIFY_SEND_FAIL = "ارسال کد تأیید انجام نشد. کمی بعد دوباره تلاش کنید.";
+const VERIFY_CODE_MS = 15 * 60 * 1000;
+
+// Emails a new 6-digit confirmation code. Only its hash is stored.
+async function issueVerifyCode(env, email) {
+  const random = crypto.getRandomValues(new Uint32Array(1))[0];
+  const code = String(100000 + (random % 900000));
+  const hash = await hashPassword(code);
+  await env.DB.prepare(
+    "UPDATE accounts SET verify_code_hash = ?, verify_expires = ?, failed_logins = 0, locked_until = 0 WHERE email = ?"
+  ).bind(hash, Date.now() + VERIFY_CODE_MS, email).run();
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: RESET_FROM,
+        to: [email],
+        subject: "کد تأیید ایمیل فیلدیکس",
+        text: "کد تأیید ایمیل شما: " + code + "\n\nاین کد ۱۵ دقیقه معتبر است. اگر شما درخواست نکرده‌اید، این پیام را نادیده بگیرید.",
+      }),
+    });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Creates an account that stays unconfirmed until its email is verified with the code.
 async function handleRegister(request, env) {
   const body = await readJson(request);
   if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
+  const firstName = String(body.firstName || "").trim();
+  const lastName = String(body.lastName || "").trim();
   if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ ok: false, message: "ایمیل معتبر نیست." }, 400);
+  }
+  if (!firstName || !lastName || firstName.length > 50 || lastName.length > 50) {
+    return json({ ok: false, message: "نام و نام خانوادگی را وارد کنید." }, 400);
   }
   if (password.length < 8 || password.length > 128) {
     return json({ ok: false, message: "رمز باید بین ۸ تا ۱۲۸ کاراکتر باشد." }, 400);
   }
-  const exists = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
-  if (exists) return json({ ok: false, message: "این ایمیل قبلاً ثبت شده است." }, 409);
+  const existing = await env.DB.prepare(
+    "SELECT password_hash, email_verified FROM accounts WHERE email = ?"
+  ).bind(email).first();
+  if (existing) {
+    // Not confirmed yet and the right password: send a fresh code instead of failing.
+    if (!existing.email_verified && (await verifyPassword(password, existing.password_hash))) {
+      if (!(await issueVerifyCode(env, email))) return json({ ok: false, message: VERIFY_SEND_FAIL }, 500);
+      return json({ ok: true, needsCode: true, message: VERIFY_SENT });
+    }
+    return json({ ok: false, message: "این ایمیل قبلاً ثبت شده است." }, 409);
+  }
 
   const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
   const hash = await hashPassword(password);
   try {
     await env.DB.prepare(
-      "INSERT INTO accounts (id, email, password_hash, plan, expires_at, disabled, failed_logins, locked_until, created_at) VALUES (?, ?, ?, NULL, 0, 0, 0, 0, ?)"
-    ).bind(id, email, hash, Date.now()).run();
+      "INSERT INTO accounts (id, email, password_hash, plan, expires_at, disabled, failed_logins, locked_until, created_at, email_verified, first_name, last_name) VALUES (?, ?, ?, NULL, 0, 0, 0, 0, ?, 0, ?, ?)"
+    ).bind(id, email, hash, Date.now(), firstName, lastName).run();
   } catch {
     return json({ ok: false, message: "ثبت حساب انجام نشد. دوباره تلاش کنید." }, 500);
   }
-  return json({ ok: true });
+  if (!(await issueVerifyCode(env, email))) {
+    // Without a code the account could never be confirmed, so it is removed again.
+    await env.DB.prepare("DELETE FROM accounts WHERE email = ?").bind(email).run();
+    return json({ ok: false, message: VERIFY_SEND_FAIL }, 500);
+  }
+  return json({ ok: true, needsCode: true, message: VERIFY_SENT });
+}
+
+// Confirms the email with the code sent at sign-up.
+async function handleRegisterVerify(request, env) {
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, message: "درخواست نامعتبر است." }, 400);
+  const email = String(body.email || "").trim().toLowerCase();
+  const code = String(body.code || "").trim();
+  const invalid = "کد نامعتبر است یا منقضی شده است.";
+  const row = await env.DB.prepare(
+    "SELECT email_verified, verify_code_hash, verify_expires, failed_logins, locked_until FROM accounts WHERE email = ?"
+  ).bind(email).first();
+  if (!row || row.email_verified || !row.verify_code_hash) return json({ ok: false, message: invalid }, 400);
+  if ((row.locked_until || 0) > Date.now()) {
+    return json({ ok: false, message: "چند بار کد اشتباه وارد شده. کمی بعد دوباره تلاش کنید." }, 429);
+  }
+  if ((row.verify_expires || 0) < Date.now()) return json({ ok: false, message: invalid }, 400);
+  if (!(await verifyPassword(code, row.verify_code_hash))) {
+    const fails = (row.failed_logins || 0) + 1;
+    await env.DB.prepare("UPDATE accounts SET failed_logins = ?, locked_until = ? WHERE email = ?")
+      .bind(fails, fails >= LOCK_AFTER ? Date.now() + LOCK_MS : 0, email).run();
+    return json({ ok: false, message: invalid }, 400);
+  }
+  await env.DB.prepare(
+    "UPDATE accounts SET email_verified = 1, verify_code_hash = NULL, verify_expires = 0, failed_logins = 0, locked_until = 0 WHERE email = ?"
+  ).bind(email).run();
+  return json({ ok: true, message: "ایمیل تأیید شد. حالا وارد شوید." });
 }
 
 // Public password reset. The app asks for a reset; the admin issues a code by hand.
@@ -532,6 +609,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/account/delete") return handleDeleteAccount(request, env);
     if (request.method === "POST" && url.pathname === "/login") return handleLogin(request, env);
     if (request.method === "POST" && url.pathname === "/register") return handleRegister(request, env);
+    if (request.method === "POST" && url.pathname === "/register/verify") return handleRegisterVerify(request, env);
     if (request.method === "POST" && (url.pathname === "/reset/request" || url.pathname === "/reset/confirm")) {
       return handleReset(request, env, url);
     }

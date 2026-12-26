@@ -51,7 +51,8 @@ fun LicenseScreen(
     status: LicenseStatus,
     onActivate: (String) -> String?,
     onLogin: (String, String) -> String?,
-    onRegister: (String, String) -> String?,
+    onRegister: (String, String, String, String) -> LicenseManager.RegisterReply,
+    onVerifyEmail: (String, String) -> String?,
     onRequestReset: (String) -> Pair<Boolean, String>,
     onConfirmReset: (String, String, String) -> Pair<Boolean, String>,
     onLogout: () -> Unit,
@@ -71,6 +72,10 @@ fun LicenseScreen(
     var mode by remember { mutableStateOf(0) }
     var resetCode by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
+    var firstName by remember { mutableStateOf("") }
+    var lastName by remember { mutableStateOf("") }
+    var awaitingCode by remember { mutableStateOf(false) }
+    var verifyCode by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf("") }
     var deviceId by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -205,11 +210,46 @@ fun LicenseScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = fieldColors
                     )
+                    if (mode == 1 && !awaitingCode) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = firstName,
+                                onValueChange = { firstName = it; loginFeedback = "" },
+                                modifier = Modifier.weight(1f),
+                                label = { Text(tr("نام", "First name")) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = fieldColors
+                            )
+                            OutlinedTextField(
+                                value = lastName,
+                                onValueChange = { lastName = it; loginFeedback = "" },
+                                modifier = Modifier.weight(1f),
+                                label = { Text(tr("نام خانوادگی", "Last name")) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = fieldColors
+                            )
+                        }
+                    }
+                    if (mode == 1 && awaitingCode) {
+                        OutlinedTextField(
+                            value = verifyCode,
+                            onValueChange = { verifyCode = it.filter { c -> c.isDigit() }.take(6); loginFeedback = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("کد تأیید ایمیل", "Email code")) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            colors = fieldColors
+                        )
+                    }
                     if (mode == 2) {
                         Button(
                             onClick = {
                                 busy = true
                                 scope.launch {
+                                    var registerNeedsCode = false
                                     val result = withContext(Dispatchers.IO) { onRequestReset(email) }
                                     busy = false
                                     resetFeedback = result.second
@@ -287,23 +327,37 @@ fun LicenseScreen(
                                 busy = true
                                 scope.launch {
                                     val result = withContext(Dispatchers.IO) {
-                                        if (mode == 0) onLogin(email, password) else onRegister(email, password)
+                                        if (mode == 0) {
+                                            onLogin(email, password)
+                                        } else if (awaitingCode) {
+                                            onVerifyEmail(email, verifyCode)
+                                        } else {
+                                            val reply = onRegister(email, password, firstName, lastName)
+                                            registerNeedsCode = reply.needsCode
+                                            if (reply.needsCode) null else reply.message
+                                        }
                                     }
                                     busy = false
-                                    val success = if (mode == 0) {
-                                        tr("ورود با موفقیت انجام شد.", "Signed in.")
+                                    if (mode == 1 && registerNeedsCode) {
+                                        awaitingCode = true
+                                        verifyCode = ""
+                                        loginFeedback = tr("کد تأیید به ایمیل شما ارسال شد. کد را وارد کنید.", "A code was sent to your email. Enter it.")
+                                    } else if (mode == 1 && awaitingCode && result == null) {
+                                        awaitingCode = false
+                                        verifyCode = ""
+                                        mode = 0
+                                        loginFeedback = tr("ایمیل تأیید شد. حالا وارد شوید.", "Email confirmed. Sign in now.")
                                     } else {
-                                        tr("حساب ساخته شد. برای فعال شدن اشتراک، پرداخت را انجام دهید و منتظر تأیید بمانید.", "Account created. Pay and wait for approval to activate your subscription.")
+                                        loginFeedback = result ?: if (mode == 0) tr("ورود با موفقیت انجام شد.", "Signed in.") else ""
                                     }
-                                    loginFeedback = result ?: success
                                 }
                             },
-                            enabled = email.isNotBlank() && (if (mode == 0) password.isNotBlank() else password.length >= 8) && !busy,
+                            enabled = email.isNotBlank() && (if (mode == 0) password.isNotBlank() else if (awaitingCode) verifyCode.length == 6 else password.length >= 8 && firstName.isNotBlank() && lastName.isNotBlank()) && !busy,
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                if (mode == 0) tr("ورود", "Sign in") else tr("ساخت حساب جدید", "Create account"),
+                                if (mode == 0) tr("ورود", "Sign in") else if (awaitingCode) tr("تأیید ایمیل", "Confirm email") else tr("ساخت حساب جدید", "Create account"),
                                 fontWeight = FontWeight.Bold
                             )
                         }

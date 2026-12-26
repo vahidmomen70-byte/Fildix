@@ -38,6 +38,7 @@ object LicenseManager {
     // Account login endpoint (server/license-worker, POST /login).
     private const val LOGIN_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/login"
     private const val REGISTER_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/register"
+    private const val VERIFY_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/register/verify"
     private const val RESET_REQUEST_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/request"
     private const val RESET_CONFIRM_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/reset/confirm"
     private const val SESSION_REFRESH_URL = "https://shiny-credit-8482.vahidmomen70.workers.dev/session/refresh"
@@ -121,14 +122,37 @@ nQIDAQAB
         return null
     }
 
-    /** Creates an account. Returns null on success, otherwise the message to show. */
-    fun register(email: String, password: String): String? {
+    /** Result of sign-up: needsCode means the email must be confirmed with the code that was sent. */
+    data class RegisterReply(val needsCode: Boolean, val message: String)
+
+    fun register(email: String, password: String, firstName: String, lastName: String): RegisterReply {
         val reply = try {
-            postJson(REGISTER_URL, JSONObject().put("email", email.trim().lowercase()).put("password", password))
+            postJson(
+                REGISTER_URL,
+                JSONObject()
+                    .put("email", email.trim().lowercase())
+                    .put("password", password)
+                    .put("firstName", firstName.trim())
+                    .put("lastName", lastName.trim())
+            )
         } catch (_: Exception) {
-            return tr("برای ساخت حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
+            return RegisterReply(false, tr("برای ساخت حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید."))
         }
-        return if (reply.optBoolean("ok", false)) null else reply.optString("message", tr("ثبت حساب انجام نشد."))
+        return if (reply.optBoolean("ok", false)) {
+            RegisterReply(reply.optBoolean("needsCode", false), reply.optString("message", ""))
+        } else {
+            RegisterReply(false, reply.optString("message", tr("ثبت حساب انجام نشد.")))
+        }
+    }
+
+    /** Confirms the email with the code. Returns null on success, otherwise the message to show. */
+    fun verifyEmail(email: String, code: String): String? {
+        val reply = try {
+            postJson(VERIFY_URL, JSONObject().put("email", email.trim().lowercase()).put("code", code.trim()))
+        } catch (_: Exception) {
+            return tr("برای تأیید ایمیل به اینترنت نیاز است.")
+        }
+        return if (reply.optBoolean("ok", false)) null else reply.optString("message", tr("تأیید انجام نشد."))
     }
 
     /** The email of the last signed-in account, used to pre-fill the sign-in form. */
