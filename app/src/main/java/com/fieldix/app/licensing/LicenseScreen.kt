@@ -249,7 +249,6 @@ fun LicenseScreen(
                             onClick = {
                                 busy = true
                                 scope.launch {
-                                    var registerNeedsCode = false
                                     val result = withContext(Dispatchers.IO) { onRequestReset(email) }
                                     busy = false
                                     resetFeedback = result.second
@@ -326,6 +325,7 @@ fun LicenseScreen(
                             onClick = {
                                 busy = true
                                 scope.launch {
+                                    var registerNeedsCode = false
                                     val result = withContext(Dispatchers.IO) {
                                         if (mode == 0) {
                                             onLogin(email, password)
