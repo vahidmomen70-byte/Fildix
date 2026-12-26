@@ -12,6 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
+// Same preferences file as the rest of the app (PREFS in MainActivity.kt, which is private to that file).
+private const val TIP_PREFS = "fieldix_local_data"
+
 private data class ScreenTip(val title: String, val text: String)
 
 private fun screenTipFor(page: String): ScreenTip? = when (page) {
@@ -60,7 +63,7 @@ private fun screenTipFor(page: String): ScreenTip? = when (page) {
 fun FirstVisitTip(page: String) {
     val tip = screenTipFor(page) ?: return
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.getSharedPreferences(TIP_PREFS, Context.MODE_PRIVATE) }
     val key = "tip_seen_$page"
     var visible by remember(page) { mutableStateOf(!prefs.getBoolean(key, false)) }
     if (!visible) return
