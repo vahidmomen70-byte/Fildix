@@ -186,9 +186,15 @@ class MainActivity : ComponentActivity() {
                     StrataBackground()
                     val prefs = remember { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
                     var disclosureAccepted by remember { mutableStateOf(prefs.getBoolean(DATA_DISCLOSURE_KEY, false)) }
+                    var onboardingDone by remember { mutableStateOf(prefs.getBoolean(ONBOARDING_KEY, false)) }
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        if (disclosureAccepted) {
+                        if (disclosureAccepted && onboardingDone) {
                             FieldixApp()
+                        } else if (disclosureAccepted) {
+                            OnboardingScreen(onDone = {
+                                prefs.edit().putBoolean(ONBOARDING_KEY, true).apply()
+                                onboardingDone = true
+                            })
                         } else {
                             DataDisclosureScreen(onAccept = {
                                 prefs.edit().putBoolean(DATA_DISCLOSURE_KEY, true).apply()
