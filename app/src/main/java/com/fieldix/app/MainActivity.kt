@@ -440,6 +440,7 @@ private fun FieldixApp() {
 
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
+        FirstVisitTip(page)
         when (page) {
             "about" -> AboutScreen { page = "home" }
             "settings" -> SettingsScreen(
