@@ -486,7 +486,8 @@ private fun FieldixApp() {
                     licenseStatus = LicenseManager.getStatus(context)
                     result
                 },
-                onRegister = { email, password -> LicenseManager.register(email, password) },
+                onRegister = { email, password, first, last -> LicenseManager.register(email, password, first, last) },
+                onVerifyEmail = { email, code -> LicenseManager.verifyEmail(email, code) },
                 onRequestReset = { email -> LicenseManager.requestReset(email) },
                 onConfirmReset = { email, code, password -> LicenseManager.confirmReset(email, code, password) },
                 onLogout = {
