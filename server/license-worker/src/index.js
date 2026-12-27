@@ -623,8 +623,8 @@ function notifyAdmin(env, text) {
 }
 
 async function createSubscriptionRequest(env, chatId, email, plan) {
-  const account = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
-  if (!account) {
+  const account = await env.DB.prepare("SELECT email_verified FROM accounts WHERE email = ?").bind(email).first();
+  if (!account || !account.email_verified) {
     await sendTelegram(env, chatId, "این ایمیل در فیلدیکس ثبت نشده است. ابتدا در اپ حساب بسازید و ایمیل را تأیید کنید.");
     return;
   }
@@ -684,9 +684,9 @@ async function offerPlans(env, chatId, rawEmail) {
     await sendTelegram(env, chatId, "ایمیل معتبر نیست. دوباره از دکمه‌ی «خرید اشتراک» شروع کنید.", mainMenu());
     return;
   }
-  const account = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
-  if (!account) {
-    await sendTelegram(env, chatId, "این ایمیل در فیلدیکس ثبت نشده است. ابتدا در اپ حساب بسازید و ایمیل را تأیید کنید.", mainMenu());
+  const account = await env.DB.prepare("SELECT email_verified FROM accounts WHERE email = ?").bind(email).first();
+  if (!account || !account.email_verified) {
+    await sendTelegram(env, chatId, "این ایمیل در فیلدیکس ثبت نشده یا هنوز تأیید نشده است. ابتدا در اپ حساب بسازید و کد تأیید ایمیل را وارد کنید.", mainMenu());
     return;
   }
   if (email.length > 45) {
@@ -756,6 +756,81 @@ async function copyToAdmin(env, fromChatId, messageId, caption) {
   }
 }
 
+// Admin commands in the bot. They do the same things as the /admin page.
+async function runAdminCommand(env, name, email, extra) {
+  const say = (t) => sendTelegram(env, env.TELEGRAM_ADMIN_CHAT_ID, t);
+  const now = Date.now();
+  const date = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : "-");
+  const fullName = (a) => ((a.first_name || "") + " " + (a.last_name || "")).trim() || "-";
+
+  if (name === "accounts") {
+    const rows = await env.DB.prepare(
+      "SELECT email, first_name, last_name, plan, expires_at, disabled, email_verified FROM accounts ORDER BY created_at DESC LIMIT 20"
+    ).all();
+    const lines = (rows.results || []).map((r) =>
+      "• " + r.email + " | " + fullName(r) +
+      " | " + (r.email_verified ? "تأیید شده" : "تأیید نشده") +
+      " | " + (r.disabled ? "غیرفعال" : (r.expires_at > now ? "تا " + date(r.expires_at) : "بدون اشتراک"))
+    );
+    return say(lines.join("\n") || "حسابی وجود ندارد.");
+  }
+
+  if (!email) return say("ایمیل را وارد کنید.");
+
+  if (name === "create") {
+    if (!extra || extra.length < 8) return say("رمز باید حداقل ۸ کاراکتر باشد.");
+    const exists = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
+    if (exists) return say("این ایمیل قبلاً ثبت شده است.");
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    await env.DB.prepare(
+      "INSERT INTO accounts (id, email, password_hash, plan, expires_at, disabled, failed_logins, locked_until, created_at, email_verified) VALUES (?, ?, ?, NULL, 0, 0, 0, 0, ?, 1)"
+    ).bind(id, email, await hashPassword(extra), now).run();
+    return say("حساب ساخته شد: " + email + "\nبرای امنیت، پیام حاوی رمز را در این چت پاک کنید.");
+  }
+
+  const acc = await env.DB.prepare("SELECT * FROM accounts WHERE email = ?").bind(email).first();
+  if (!acc) return say("حسابی با این ایمیل پیدا نشد.");
+
+  if (name === "account") {
+    const d = await env.DB.prepare("SELECT COUNT(*) AS n FROM account_devices WHERE account_id = ?").bind(acc.id).first();
+    return say("ایمیل: " + acc.email + "\nنام: " + fullName(acc) +
+      "\nپلن: " + (acc.plan || "-") + "\nانقضا: " + date(acc.expires_at) +
+      "\nغیرفعال: " + (acc.disabled ? "بله" : "خیر") +
+      "\nتأیید ایمیل: " + (acc.email_verified ? "بله" : "خیر") +
+      "\nدستگاه‌ها: " + (d ? d.n : 0));
+  }
+
+  if (name === "extend") {
+    const plan = String(extra || "").toLowerCase();
+    const days = PLAN_DAYS[plan];
+    if (!days) return say("پلن نامعتبر است: monthly یا quarterly یا semiannual یا yearly");
+    const expiresAt = Math.max(now, acc.expires_at || 0) + days * 24 * 60 * 60 * 1000;
+    await env.DB.prepare("UPDATE accounts SET plan = ?, expires_at = ? WHERE id = ?").bind(plan, expiresAt, acc.id).run();
+    return say("اشتراک تمدید شد: " + acc.email + "\nتا " + date(expiresAt));
+  }
+
+  if (name === "disable" || name === "enable") {
+    await env.DB.prepare("UPDATE accounts SET disabled = ? WHERE id = ?").bind(name === "disable" ? 1 : 0, acc.id).run();
+    return say((name === "disable" ? "حساب غیرفعال شد: " : "حساب فعال شد: ") + acc.email);
+  }
+
+  if (name === "resetdevices") {
+    await env.DB.prepare("DELETE FROM account_devices WHERE account_id = ?").bind(acc.id).run();
+    return say("دستگاه‌های حساب پاک شدند: " + acc.email);
+  }
+
+  if (name === "resetcode") {
+    const random = crypto.getRandomValues(new Uint32Array(1))[0];
+    const code = String(100000 + (random % 900000));
+    await env.DB.prepare(
+      "UPDATE accounts SET reset_code_hash = ?, reset_expires = ?, reset_requested_at = 0, failed_logins = 0, locked_until = 0 WHERE id = ?"
+    ).bind(await hashPassword(code), now + RESET_CODE_MS, acc.id).run();
+    return say("کد بازیابی برای " + acc.email + ": " + code + "\nاین کد " + Math.round(RESET_CODE_MS / 60000) + " دقیقه معتبر است.");
+  }
+
+  return say("دستور نامعتبر است.");
+}
+
 async function handleTelegram(request, env) {
   if (!env.TELEGRAM_WEBHOOK_SECRET || request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) {
     return new Response("forbidden", { status: 403 });
@@ -799,7 +874,12 @@ async function handleTelegram(request, env) {
       await approveSubscriptionRequest(env, Number(approve[1]));
       return json({ ok: true });
     }
-    await sendTelegram(env, chatId, "دستورهای مدیر:\n/reply چت_آیدی متن\n/approve شماره_درخواست", mainMenu());
+    const cmd = text.match(/^\/(accounts|account|extend|disable|enable|resetdevices|resetcode|create)(?:\s+(\S+))?(?:\s+(\S+))?$/);
+    if (cmd) {
+      await runAdminCommand(env, cmd[1], (cmd[2] || "").trim().toLowerCase(), cmd[3] || "");
+      return json({ ok: true });
+    }
+    await sendTelegram(env, chatId, "دستورهای مدیر:\n/reply چت_آیدی متن\n/approve شماره_درخواست\n/accounts\n/account ایمیل\n/extend ایمیل پلن\n/disable ایمیل\n/enable ایمیل\n/resetdevices ایمیل\n/resetcode ایمیل\n/create ایمیل رمز", mainMenu());
     return json({ ok: true });
   }
 
