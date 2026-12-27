@@ -772,10 +772,12 @@ async function handleTelegram(request, env) {
   if ((msg.photo || msg.document) && chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
     // Lists this chat's pending requests so the admin knows which one the receipt belongs to.
     const pending = await env.DB.prepare(
-      "SELECT id, email, plan FROM subscription_requests WHERE chat_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 10"
+      "SELECT r.id, r.email, r.plan, a.first_name, a.last_name FROM subscription_requests r LEFT JOIN accounts a ON a.email = r.email WHERE r.chat_id = ? AND r.status = 'pending' ORDER BY r.created_at DESC LIMIT 10"
     ).bind(chatId).all();
     const list = (pending.results || []).map((r) =>
-      "• درخواست #" + r.id + " - " + ((PLANS.find(([k]) => k === r.plan) || [0, r.plan])[1]) + " - " + r.email
+      "• درخواست #" + r.id + " - " + ((PLANS.find(([k]) => k === r.plan) || [0, r.plan])[1]) +
+      "\n   نام در فیدیکس: " + ((((r.first_name || "") + " " + (r.last_name || "")).trim()) || "-") +
+      "\n   ایمیل (نام کاربری فیدیکس): " + r.email
     ).join("\n") || "درخواست در انتظاری برای این چت پیدا نشد.";
     const username = msg.from && msg.from.username ? "@" + msg.from.username : "بدون نام کاربری";
     const note = "رسید پرداخت\nنام: " + (name || "-") + "\nنام کاربری: " + username + "\nچت: " + chatId +
