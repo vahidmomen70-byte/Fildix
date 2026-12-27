@@ -39,20 +39,20 @@ private data class OnboardingPage(val title: String, val text: String)
 fun OnboardingScreen(onDone: () -> Unit) {
     val pages = listOf(
         OnboardingPage(
-            "به فیلدیکس خوش آمدید",
-            "ابزار ثبت برداشت صحرایی برای زمین‌شناسان. این راهنما چند دقیقه طول می‌کشد و مراحل اصلی را نشان می‌دهد."
+            tr("به فیلدیکس خوش آمدید"),
+            tr("ابزار ثبت برداشت صحرایی برای زمین‌شناسان. این راهنما چند دقیقه طول می‌کشد و مراحل اصلی را نشان می‌دهد.")
         ),
         OnboardingPage(
-            "ثبت نقطه‌ی برداشت",
-            "از صفحه‌ی اصلی، «برداشت نقطه‌ی جدید» را بزنید و فرم را بخش به بخش پر کنید. با کشیدن انگشت بین بخش‌ها جابه‌جا می‌شوید."
+            tr("ثبت نقطه‌ی برداشت"),
+            tr("از صفحه‌ی اصلی، «برداشت نقطه‌ی جدید» را بزنید و فرم را بخش به بخش پر کنید. با کشیدن انگشت بین بخش‌ها جابه‌جا می‌شوید.")
         ),
         OnboardingPage(
-            "گمانه و خروجی",
-            "نقاط ثبت‌شده را ببینید، گمانه‌ها را با نام، ازیموت، شیب و عمق ثبت کنید و همه‌ی داده‌ها را در فایل Excel خروجی بگیرید."
+            tr("گمانه و خروجی"),
+            tr("نقاط ثبت‌شده را ببینید، گمانه‌ها را با نام، ازیموت، شیب و عمق ثبت کنید و همه‌ی داده‌ها را در فایل Excel خروجی بگیرید.")
         ),
         OnboardingPage(
-            "تنظیمات و حساب",
-            "زبان، تم و ظاهر را از تنظیمات تغییر دهید. برای فعال‌سازی اشتراک یا مدیریت حساب، بخش لایسنس را ببینید."
+            tr("تنظیمات و حساب"),
+            tr("زبان، تم و ظاهر را از تنظیمات تغییر دهید. برای فعال‌سازی اشتراک یا مدیریت حساب، بخش لایسنس را ببینید.")
         )
     )
     var index by remember { mutableIntStateOf(0) }
@@ -68,7 +68,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDone) {
-                Text("رد کردن", color = pal().secondary)
+                Text(tr("رد کردن"), color = pal().secondary)
             }
         }
 
@@ -117,7 +117,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (index > 0) {
                     TextButton(onClick = { index-- }, modifier = Modifier.weight(1f)) {
-                        Text("قبلی", color = pal().secondary)
+                        Text(tr("قبلی"), color = pal().secondary)
                     }
                 }
                 Button(
@@ -126,7 +126,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = pal().accent, contentColor = pal().navy)
                 ) {
                     Text(
-                        if (last) "شروع کار" else "بعدی",
+                        if (last) tr("شروع کار") else tr("بعدی"),
                         fontWeight = FontWeight.Bold
                     )
                 }
