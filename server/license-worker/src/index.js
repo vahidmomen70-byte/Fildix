@@ -600,18 +600,17 @@ function loadAccounts(){
 
 // ---- Telegram bot: support messages, sign-up notices and subscription requests ----
 const TG_HELP = "سلام! به پشتیبانی فیلدیکس خوش آمدید.\n\n" +
-  "• برای پشتیبانی، پیام خود را همین‌جا بنویسید.\n" +
-  "• برای درخواست اشتراک: /subscribe ایمیل پلن\n" +
-  "  پلن‌ها: monthly، quarterly، semiannual، yearly\n" +
+  "• برای خرید اشتراک، دکمه‌ی «خرید اشتراک» را بزنید.\n" +
+  "• برای پشتیبانی، دکمه‌ی «پشتیبانی» را بزنید یا پیام خود را بنویسید.\n" +
   "• بعد از پرداخت و بررسی، اشتراک فعال می‌شود و به شما اطلاع داده می‌شود.";
 
-async function sendTelegram(env, chatId, text) {
+async function sendTelegram(env, chatId, text, replyMarkup) {
   if (!env.TELEGRAM_BOT_TOKEN || !chatId) return false;
   try {
     const res = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: String(chatId), text: String(text).slice(0, 4000) }),
+      body: JSON.stringify(Object.assign({ chat_id: String(chatId), text: String(text).slice(0, 4000) }, replyMarkup ? { reply_markup: replyMarkup } : {})),
     });
     return res.ok;
   } catch (_) {
@@ -633,7 +632,7 @@ async function createSubscriptionRequest(env, chatId, email, plan) {
     "INSERT INTO subscription_requests (chat_id, email, plan, status, created_at) VALUES (?, ?, ?, 'pending', ?)"
   ).bind(chatId, email, plan, Date.now()).run();
   const id = result.meta && result.meta.last_row_id;
-  await notifyAdmin(env, "درخواست اشتراک #" + id + "\nایمیل: " + email + "\nپلن: " + plan + "\n\nبعد از دریافت پرداخت:\n/approve " + id);
+  await sendTelegram(env, env.TELEGRAM_ADMIN_CHAT_ID, "درخواست اشتراک #" + id + "\nایمیل: " + email + "\nپلن: " + plan + "\n\nبعد از دریافت پرداخت، تأیید کنید:\n/approve " + id, { inline_keyboard: [[{ text: "✅ تأیید درخواست #" + id, callback_data: "approve:" + id }]] });
   await sendTelegram(env, chatId, "درخواست شما ثبت شد (شماره #" + id + "). بعد از بررسی پرداخت، اشتراک فعال و به شما اطلاع داده می‌شود.");
 }
 
@@ -651,11 +650,89 @@ async function approveSubscriptionRequest(env, id) {
   return notifyAdmin(env, "اشتراک درخواست #" + id + " فعال شد: " + req.email);
 }
 
+const BUY_PROMPT = "ایمیل حساب فیلدیکس خود را بنویسید:";
+const PLANS = [["monthly", "ماهانه"], ["quarterly", "۳ ماهه"], ["semiannual", "۶ ماهه"], ["yearly", "۱ ساله"]];
+
+function mainMenu() {
+  return { inline_keyboard: [
+    [{ text: "🛒 خرید اشتراک", callback_data: "buy" }],
+    [{ text: "💬 پشتیبانی", callback_data: "support" }],
+  ] };
+}
+
+function planKeyboard(email) {
+  return { inline_keyboard: PLANS.map(([p, label]) => [{ text: label, callback_data: "plan:" + p + ":" + email }]) };
+}
+
+async function answerCallback(env, id, text) {
+  if (!env.TELEGRAM_BOT_TOKEN || !id) return;
+  try {
+    await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/answerCallbackQuery", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ callback_query_id: id, text: String(text || "").slice(0, 190) }),
+    });
+  } catch (_) {}
+}
+
+async function offerPlans(env, chatId, rawEmail) {
+  const email = String(rawEmail || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    await sendTelegram(env, chatId, "ایمیل معتبر نیست. دوباره از دکمه‌ی «خرید اشتراک» شروع کنید.", mainMenu());
+    return;
+  }
+  const account = await env.DB.prepare("SELECT 1 AS found FROM accounts WHERE email = ?").bind(email).first();
+  if (!account) {
+    await sendTelegram(env, chatId, "این ایمیل در فیلدیکس ثبت نشده است. ابتدا در اپ حساب بسازید و ایمیل را تأیید کنید.", mainMenu());
+    return;
+  }
+  if (email.length > 45) {
+    await sendTelegram(env, chatId, "این ایمیل برای دکمه‌ها طولانی است. لطفاً با پشتیبانی تماس بگیرید.", mainMenu());
+    return;
+  }
+  await sendTelegram(env, chatId, "پلن اشتراک را انتخاب کنید:", planKeyboard(email));
+}
+
+async function handleCallback(cq, env) {
+  const chatId = String((cq.message && cq.message.chat && cq.message.chat.id) || (cq.from && cq.from.id) || "");
+  const data = String(cq.data || "");
+
+  if (data === "buy") {
+    await answerCallback(env, cq.id, "");
+    await sendTelegram(env, chatId, BUY_PROMPT, { force_reply: true, input_field_placeholder: "example@mail.com" });
+    return json({ ok: true });
+  }
+  if (data === "support") {
+    await answerCallback(env, cq.id, "");
+    await sendTelegram(env, chatId, "پیام خود را همین‌جا بنویسید تا به پشتیبانی ارسال شود.", mainMenu());
+    return json({ ok: true });
+  }
+  const plan = data.match(/^plan:(monthly|quarterly|semiannual|yearly):(.+)$/);
+  if (plan) {
+    await answerCallback(env, cq.id, "درخواست شما ثبت شد.");
+    await createSubscriptionRequest(env, chatId, plan[2], plan[1]);
+    return json({ ok: true });
+  }
+  const approve = data.match(/^approve:(\d+)$/);
+  if (approve) {
+    if (chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+      await answerCallback(env, cq.id, "فقط مدیر می‌تواند تأیید کند.");
+      return json({ ok: true });
+    }
+    await answerCallback(env, cq.id, "در حال تأیید...");
+    await approveSubscriptionRequest(env, Number(approve[1]));
+    return json({ ok: true });
+  }
+  await answerCallback(env, cq.id, "");
+  return json({ ok: true });
+}
+
 async function handleTelegram(request, env) {
   if (!env.TELEGRAM_WEBHOOK_SECRET || request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) {
     return new Response("forbidden", { status: 403 });
   }
   const update = await request.json().catch(() => null);
+  if (update && update.callback_query) return handleCallback(update.callback_query, env);
   const msg = update && update.message;
   if (!msg || !msg.chat) return json({ ok: true });
   const chatId = String(msg.chat.id);
@@ -673,12 +750,12 @@ async function handleTelegram(request, env) {
       await approveSubscriptionRequest(env, Number(approve[1]));
       return json({ ok: true });
     }
-    await sendTelegram(env, chatId, "دستورهای مدیر:\n/reply چت_آیدی متن\n/approve شماره_درخواست");
+    await sendTelegram(env, chatId, "دستورهای مدیر:\n/reply چت_آیدی متن\n/approve شماره_درخواست", mainMenu());
     return json({ ok: true });
   }
 
   if (text === "/start" || text === "/help") {
-    await sendTelegram(env, chatId, TG_HELP);
+    await sendTelegram(env, chatId, TG_HELP, mainMenu());
     return json({ ok: true });
   }
   const sub = text.match(/^\/subscribe\s+(\S+@\S+)\s+(monthly|quarterly|semiannual|yearly)$/i);
@@ -686,13 +763,18 @@ async function handleTelegram(request, env) {
     await createSubscriptionRequest(env, chatId, sub[1].trim().toLowerCase(), sub[2].toLowerCase());
     return json({ ok: true });
   }
+  const isBuyReply = !!(msg.reply_to_message && msg.reply_to_message.text === BUY_PROMPT);
+  if (isBuyReply || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+    await offerPlans(env, chatId, text);
+    return json({ ok: true });
+  }
   if (text.startsWith("/")) {
-    await sendTelegram(env, chatId, "دستور نامعتبر است. برای راهنما /help را بزنید.");
+    await sendTelegram(env, chatId, "دستور نامعتبر است. از دکمه‌های زیر استفاده کنید.", mainMenu());
     return json({ ok: true });
   }
   if (text) {
     await notifyAdmin(env, "پیام پشتیبانی\nنام: " + name + "\nچت: " + chatId + "\n\n" + text + "\n\nبرای پاسخ:\n/reply " + chatId + " متن شما");
-    await sendTelegram(env, chatId, "پیام شما ثبت شد. به‌زودی پاسخ می‌دهیم.");
+    await sendTelegram(env, chatId, "پیام شما ثبت شد. به‌زودی پاسخ می‌دهیم.", mainMenu());
   }
   return json({ ok: true });
 }
