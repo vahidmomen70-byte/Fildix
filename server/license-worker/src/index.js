@@ -765,14 +765,27 @@ async function runAdminCommand(env, name, email, extra) {
 
   if (name === "accounts") {
     const rows = await env.DB.prepare(
-      "SELECT email, first_name, last_name, plan, expires_at, disabled, email_verified FROM accounts ORDER BY created_at DESC LIMIT 20"
+      "SELECT email, first_name, last_name, plan, expires_at, disabled, email_verified FROM accounts ORDER BY created_at DESC"
     ).all();
     const lines = (rows.results || []).map((r) =>
       "• " + r.email + " | " + fullName(r) +
       " | " + (r.email_verified ? "تأیید شده" : "تأیید نشده") +
       " | " + (r.disabled ? "غیرفعال" : (r.expires_at > now ? "تا " + date(r.expires_at) : "بدون اشتراک"))
     );
-    return say(lines.join("\n") || "حسابی وجود ندارد.");
+    if (!lines.length) return say("حسابی وجود ندارد.");
+    // Telegram messages hold at most 4096 characters, so send the list in parts.
+    const parts = [];
+    let current = "تعداد کل حساب‌ها: " + lines.length + "\n";
+    for (const line of lines) {
+      if ((current + "\n" + line).length > 3500) {
+        parts.push(current);
+        current = "";
+      }
+      current += (current ? "\n" : "") + line;
+    }
+    if (current) parts.push(current);
+    for (const part of parts) await say(part);
+    return true;
   }
 
   if (!email) return say("ایمیل را وارد کنید.");
