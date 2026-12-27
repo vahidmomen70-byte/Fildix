@@ -442,7 +442,8 @@ private fun FieldixApp() {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         FirstVisitTip(page)
         when (page) {
-            "about" -> AboutScreen { page = "home" }
+            "about" -> AboutScreen(onBack = { page = "home" }, onGuide = { page = "guide" })
+            "guide" -> GuideScreen { page = "about" }
             "settings" -> SettingsScreen(
                 selectedTheme = selectedTheme, fontScale = fontScale,
                 referenceFileNames = referenceFileNames,
@@ -2845,7 +2846,7 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun AboutScreen(onBack: () -> Unit) {
+private fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -2862,6 +2863,8 @@ private fun AboutScreen(onBack: () -> Unit) {
         Text("Designed & Developed by V.Momen", color = SubtleText, fontSize = 12.sp)
         Text("© FIELDIX – All Rights Reserved", color = SubtleText, fontSize = 11.sp)
         Spacer(Modifier.height(20.dp))
+        Button(onClick = onGuide, modifier = Modifier.fillMaxWidth()) { Text(tr("راهنمای استفاده")) }
+        Spacer(Modifier.height(10.dp))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("بازگشت")) }
     }
 }
@@ -2871,6 +2874,66 @@ private fun AboutRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = SecondaryText)
         Text(value, color = LightText, fontWeight = FontWeight.Medium)
+    }
+}
+
+
+private data class GuideSection(val title: String, val lines: List<String>)
+
+private val GuideSections = listOf(
+    GuideSection("۱. ساخت حساب و تأیید ایمیل", listOf(
+        "در صفحه‌ی ورود، بخش «ساخت حساب» را باز کنید.",
+        "نام، نام خانوادگی، ایمیل و رمز (حداقل ۸ کاراکتر) را وارد کنید.",
+        "کد ۶ رقمی به ایمیلتان می‌آید. این کد ۱۵ دقیقه اعتبار دارد.",
+        "پس از تأیید، با همان ایمیل و رمز وارد شوید."
+    )),
+    GuideSection("۲. دوره‌ی آزمایشی و اشتراک", listOf(
+        "هر دستگاه یک بار و ۸ روز دوره‌ی آزمایشی دارد.",
+        "برای خرید اشتراک، به بات تلگرام @FildixSupportbot بروید، دکمه‌ی «خرید اشتراک» را بزنید، ایمیل حسابتان را بفرستید و پلن را انتخاب کنید.",
+        "شماره‌ی حساب واریز را در بات با دکمه‌ی «اطلاعات پرداخت» ببینید.",
+        "بعد از واریز، رسید را برای بات بفرستید. پس از بررسی، اشتراک فعال می‌شود."
+    )),
+    GuideSection("۳. ثبت یک نقطه", listOf(
+        "در صفحه‌ی اصلی، «شروع برداشت نقطه جدید» را بزنید.",
+        "GPS گوشی را روشن کنید و «دریافت مختصات GPS» را بزنید.",
+        "شماره‌ی نقطه (WPT) را وارد کنید و «ثبت نقطه در پیش‌نویس» را بزنید.",
+        "بخش‌های سنگ‌شناسی، ساختار، گسل، کانی‌سازی و نمونه را به ترتیب پر کنید.",
+        "در صفحه‌ی اصلی، «ذخیره نهایی تمام اطلاعات نقطه» را بزنید. تا این مرحله، اطلاعات کامل ذخیره نمی‌شوند."
+    )),
+    GuideSection("۴. ورود دستی مقدار", listOf(
+        "در فیلدهایی که فهرست مرجع دارند، دو فاصله در ابتدای متن بزنید تا ورود دستی فعال شود.",
+        "برای برگشت به فهرست، کل متن فیلد را پاک کنید.",
+        "در حالت دستی، مقدار با فهرست کنترل نمی‌شود، پس املا را دقیق بنویسید."
+    )),
+    GuideSection("۵. نقاط ثبت‌شده و خروجی", listOf(
+        "«نقاط ثبت‌شده» همه‌ی نقاط ذخیره‌شده را نشان می‌دهد.",
+        "«خروجی Excel» داده‌ها را به فایل Excel تبدیل می‌کند."
+    )),
+    GuideSection("۶. مشکلات رایج", listOf(
+        "GPS کار نمی‌کند: GPS گوشی را روشن کنید، مجوز موقعیت دقیق را بدهید و کمی در فضای باز صبر کنید.",
+        "ورود انجام نمی‌شود: ایمیل را تأیید کنید. اگر اشتراک تمام شده، با پشتیبانی تماس بگیرید.",
+        "پیام «این دستگاه قبلاً دوره‌ی آزمایشی را استفاده کرده است»: هر دستگاه فقط یک بار آزمایشی دارد. برای ادامه، اشتراک تهیه کنید.",
+        "پشتیبانی: در تلگرام به @FildixSupportbot پیام بدهید."
+    ))
+)
+
+@Composable
+private fun GuideScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Text(tr("راهنمای استفاده"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            GuideSections.forEach { section ->
+                Text(tr(section.title), color = MineralGreen, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                section.lines.forEach { line ->
+                    Text("• " + tr(line), color = LightText, fontSize = 14.sp)
+                    Spacer(Modifier.height(4.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+        Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("بازگشت")) }
     }
 }
 
