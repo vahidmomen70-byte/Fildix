@@ -633,7 +633,7 @@ async function createSubscriptionRequest(env, chatId, email, plan) {
   ).bind(chatId, email, plan, Date.now()).run();
   const id = result.meta && result.meta.last_row_id;
   await sendTelegram(env, env.TELEGRAM_ADMIN_CHAT_ID, "درخواست اشتراک #" + id + "\nایمیل: " + email + "\nپلن: " + plan + "\n\nبعد از دریافت پرداخت، تأیید کنید:\n/approve " + id, { inline_keyboard: [[{ text: "✅ تأیید درخواست #" + id, callback_data: "approve:" + id }]] });
-  await sendTelegram(env, chatId, "درخواست شما ثبت شد (شماره #" + id + "). بعد از بررسی پرداخت، اشتراک فعال و به شما اطلاع داده می‌شود.");
+  await sendTelegram(env, chatId, "درخواست شما ثبت شد (شماره #" + id + "). مبلغ را طبق «💳 اطلاعات پرداخت» واریز کنید و بعد از واریز برای پشتیبانی پیام بدهید. پس از بررسی پرداخت، اشتراک فعال و به شما اطلاع داده می‌شود.");
 }
 
 async function approveSubscriptionRequest(env, id) {
@@ -652,16 +652,19 @@ async function approveSubscriptionRequest(env, id) {
 
 const BUY_PROMPT = "ایمیل حساب فیلدیکس خود را بنویسید:";
 const PLANS = [["monthly", "ماهانه"], ["quarterly", "۳ ماهه"], ["semiannual", "۶ ماهه"], ["yearly", "۱ ساله"]];
+// Prices shown to users. Change them here and deploy again.
+const PLAN_PRICES = { monthly: "۵۰۰ هزار تومان", quarterly: "۱ میلیون و ۲۰۰ هزار تومان", semiannual: "۲ میلیون و ۵۰۰ هزار تومان", yearly: "۴ میلیون تومان" };
 
 function mainMenu() {
   return { inline_keyboard: [
     [{ text: "🛒 خرید اشتراک", callback_data: "buy" }],
+    [{ text: "💳 اطلاعات پرداخت", callback_data: "pay" }],
     [{ text: "💬 پشتیبانی", callback_data: "support" }],
   ] };
 }
 
 function planKeyboard(email) {
-  return { inline_keyboard: PLANS.map(([p, label]) => [{ text: label, callback_data: "plan:" + p + ":" + email }]) };
+  return { inline_keyboard: PLANS.map(([p, label]) => [{ text: label + " - " + PLAN_PRICES[p], callback_data: "plan:" + p + ":" + email }]) };
 }
 
 async function answerCallback(env, id, text) {
@@ -700,6 +703,12 @@ async function handleCallback(cq, env) {
   if (data === "buy") {
     await answerCallback(env, cq.id, "");
     await sendTelegram(env, chatId, BUY_PROMPT, { force_reply: true, input_field_placeholder: "example@mail.com" });
+    return json({ ok: true });
+  }
+  if (data === "pay") {
+    await answerCallback(env, cq.id, "");
+    const info = env.PAYMENT_INFO || "اطلاعات پرداخت هنوز تنظیم نشده است. لطفاً با پشتیبانی تماس بگیرید.";
+    await sendTelegram(env, chatId, info, mainMenu());
     return json({ ok: true });
   }
   if (data === "support") {
