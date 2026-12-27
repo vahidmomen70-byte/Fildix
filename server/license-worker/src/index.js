@@ -736,6 +736,26 @@ async function handleCallback(cq, env) {
   return json({ ok: true });
 }
 
+// Sends a copy of the user's message (receipt photo or file) to the admin chat, keeping the sender's chat id in the caption.
+async function copyToAdmin(env, fromChatId, messageId, caption) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_ADMIN_CHAT_ID) return false;
+  try {
+    const res = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/copyMessage", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        chat_id: String(env.TELEGRAM_ADMIN_CHAT_ID),
+        from_chat_id: String(fromChatId),
+        message_id: messageId,
+        caption: String(caption).slice(0, 1000),
+      }),
+    });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
 async function handleTelegram(request, env) {
   if (!env.TELEGRAM_WEBHOOK_SECRET || request.headers.get("x-telegram-bot-api-secret-token") !== env.TELEGRAM_WEBHOOK_SECRET) {
     return new Response("forbidden", { status: 403 });
@@ -747,6 +767,14 @@ async function handleTelegram(request, env) {
   const chatId = String(msg.chat.id);
   const text = String(msg.text || "").trim();
   const name = (msg.from && msg.from.first_name) || "";
+
+  // Receipts are photos or files. Forward them to the admin with the sender's chat id.
+  if ((msg.photo || msg.document) && chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+    const note = "رسید پرداخت از " + (name || "کاربر") + "\nچت: " + chatId + "\n\nبرای پاسخ:\n/reply " + chatId + " متن شما";
+    await copyToAdmin(env, chatId, msg.message_id, note);
+    await sendTelegram(env, chatId, "رسید شما ثبت شد. بعد از بررسی، اشتراک فعال و به شما اطلاع داده می‌شود.", mainMenu());
+    return json({ ok: true });
+  }
 
   if (chatId === String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
     const reply = text.match(/^\/reply\s+(\d+)\s+([\s\S]+)$/);
