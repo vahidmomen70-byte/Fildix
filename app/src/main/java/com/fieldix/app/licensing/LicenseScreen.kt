@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 
 private const val ADMIN_EMAIL = "vahidmomen70@gmail.com"
 private const val ADMIN_PHONE = "09358192378"
-private const val ADMIN_TELEGRAM = "fildix"
+private const val ADMIN_TELEGRAM = "FildixSupportbot"
 
 private val LicenseNavy: Color get() = pal().navy
 private val LicenseSurface: Color get() = pal().card
