@@ -770,7 +770,17 @@ async function handleTelegram(request, env) {
 
   // Receipts are photos or files. Forward them to the admin with the sender's chat id.
   if ((msg.photo || msg.document) && chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
-    const note = "رسید پرداخت از " + (name || "کاربر") + "\nچت: " + chatId + "\n\nبرای پاسخ:\n/reply " + chatId + " متن شما";
+    // Lists this chat's pending requests so the admin knows which one the receipt belongs to.
+    const pending = await env.DB.prepare(
+      "SELECT id, email, plan FROM subscription_requests WHERE chat_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 10"
+    ).bind(chatId).all();
+    const list = (pending.results || []).map((r) =>
+      "• درخواست #" + r.id + " - " + ((PLANS.find(([k]) => k === r.plan) || [0, r.plan])[1]) + " - " + r.email
+    ).join("\n") || "درخواست در انتظاری برای این چت پیدا نشد.";
+    const username = msg.from && msg.from.username ? "@" + msg.from.username : "بدون نام کاربری";
+    const note = "رسید پرداخت\nنام: " + (name || "-") + "\nنام کاربری: " + username + "\nچت: " + chatId +
+      "\n\nدرخواست‌های در انتظار:\n" + list +
+      "\n\nبرای تأیید، دکمه‌ی همان درخواست را بزنید یا /approve شماره.\nبرای پاسخ: /reply " + chatId + " متن شما";
     await copyToAdmin(env, chatId, msg.message_id, note);
     await sendTelegram(env, chatId, "رسید شما ثبت شد. بعد از بررسی، اشتراک فعال و به شما اطلاع داده می‌شود.", mainMenu());
     return json({ ok: true });
