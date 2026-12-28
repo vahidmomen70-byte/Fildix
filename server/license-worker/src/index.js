@@ -660,6 +660,7 @@ function mainMenu() {
     [{ text: "🛒 خرید اشتراک", callback_data: "buy" }],
     [{ text: "💳 اطلاعات پرداخت", callback_data: "pay" }],
     [{ text: "💬 پشتیبانی", callback_data: "support" }],
+    [{ text: "⬇️ دانلود اپ", callback_data: "getapk" }],
   ] };
 }
 
@@ -700,6 +701,33 @@ async function handleCallback(cq, env) {
   const chatId = String((cq.message && cq.message.chat && cq.message.chat.id) || (cq.from && cq.from.id) || "");
   const data = String(cq.data || "");
 
+  if (data === "getapk") {
+    const rel = await latestRelease(env);
+    if (!rel) {
+      await answerCallback(env, cq.id, "هنوز نسخه‌ی جدیدی منتشر نشده است.");
+      return json({ ok: true });
+    }
+    await answerCallback(env, cq.id, "");
+    await sendDocument(env, chatId, rel.file_id, "فیلدیکس " + rel.version + "\nفایل را دانلود و نصب کنید.");
+    return json({ ok: true });
+  }
+
+  if (data.startsWith("bcast:")) {
+    if (chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+      await answerCallback(env, cq.id, "فقط مدیر می‌تواند اطلاع دهد.");
+      return json({ ok: true });
+    }
+    const rel = await env.DB.prepare("SELECT id, version, file_id FROM app_releases WHERE id = ?").bind(Number(data.slice(6))).first();
+    if (!rel) {
+      await answerCallback(env, cq.id, "این نسخه پیدا نشد.");
+      return json({ ok: true });
+    }
+    await answerCallback(env, cq.id, "در حال ارسال...");
+    const result = await broadcastRelease(env, rel);
+    await sendTelegram(env, chatId, "اطلاع‌رسانی انجام شد: " + result.sent + " از " + result.total + " گفتگو.");
+    return json({ ok: true });
+  }
+
   if (data === "buy") {
     await answerCallback(env, cq.id, "");
     await sendTelegram(env, chatId, BUY_PROMPT, { force_reply: true, input_field_placeholder: "example@mail.com" });
@@ -734,6 +762,39 @@ async function handleCallback(cq, env) {
   }
   await answerCallback(env, cq.id, "");
   return json({ ok: true });
+}
+
+// Telegram keeps the uploaded APK. The bot sends it again by file_id, so no other file hosting is needed.
+async function sendDocument(env, chatId, fileId, caption) {
+  if (!env.TELEGRAM_BOT_TOKEN || !chatId) return false;
+  try {
+    const res = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendDocument", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: String(chatId), document: fileId, caption: String(caption || "").slice(0, 1000) }),
+    });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function latestRelease(env) {
+  return env.DB.prepare("SELECT id, version, file_id FROM app_releases ORDER BY id DESC LIMIT 1").first();
+}
+
+// Tells every chat that has used the bot that a new version is available. Telegram Workers on the free plan allow about 50 outgoing requests per run.
+async function broadcastRelease(env, release) {
+  const rows = await env.DB.prepare("SELECT chat_id FROM bot_users").all();
+  const chats = (rows.results || []).map((r) => r.chat_id);
+  let sent = 0;
+  for (const chatId of chats) {
+    const ok = await sendTelegram(env, chatId,
+      "نسخه‌ی جدید فیلدیکس (" + release.version + ") منتشر شد. برای دریافت، دکمه‌ی زیر را بزنید.",
+      { inline_keyboard: [[{ text: "⬇️ دریافت نسخه‌ی جدید", callback_data: "getapk" }]] });
+    if (ok) sent++;
+  }
+  return { sent, total: chats.length };
 }
 
 // Sends a copy of the user's message (receipt photo or file) to the admin chat, keeping the sender's chat id in the caption.
@@ -855,6 +916,47 @@ async function handleTelegram(request, env) {
   const chatId = String(msg.chat.id);
   const text = String(msg.text || "").trim();
   const name = (msg.from && msg.from.first_name) || "";
+
+  // Remember every chat that has used the bot, so a new version can be announced to them.
+  if (chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+    await env.DB.prepare("INSERT OR IGNORE INTO bot_users (chat_id, first_seen) VALUES (?, ?)").bind(chatId, Date.now()).run();
+  }
+
+  // /announce shows the button that tells every user about the newest version.
+  if (text === "/announce" && chatId === String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+    const rel = await latestRelease(env);
+    if (!rel) {
+      await sendTelegram(env, chatId, "هنوز هیچ نسخه‌ای ذخیره نشده است. اول فایل APK را بفرستید.");
+      return json({ ok: true });
+    }
+    await sendTelegram(env, chatId, "آخرین نسخه: " + rel.version + "\nبرای اطلاع به همه‌ی کاربران، دکمه‌ی زیر را بزنید.",
+      { inline_keyboard: [[{ text: "📣 اطلاع به همه‌ی کاربران", callback_data: "bcast:" + rel.id }]] });
+    return json({ ok: true });
+  }
+
+  // The admin sends the new APK here, with the version number as the caption (for example 1.0.4).
+  if (msg.document && chatId === String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+    const doc = msg.document;
+    const version = String(msg.caption || "").trim();
+    if (!String(doc.file_name || "").toLowerCase().endsWith(".apk")) {
+      await sendTelegram(env, chatId, "این فایل APK نیست. فایل .apk را بفرستید.");
+      return json({ ok: true });
+    }
+    if (!version) {
+      await sendTelegram(env, chatId, "شماره‌ی نسخه را در توضیح فایل (caption) بنویسید، مثلاً 1.0.4.");
+      return json({ ok: true });
+    }
+    if (doc.file_size && doc.file_size > 20 * 1024 * 1024) {
+      await sendTelegram(env, chatId, "حجم فایل بیشتر از ۲۰ مگابایت است و بات نمی‌تواند آن را دریافت کند.");
+      return json({ ok: true });
+    }
+    await env.DB.prepare("INSERT INTO app_releases (version, file_id, file_name, created_at) VALUES (?, ?, ?, ?)")
+      .bind(version, doc.file_id, doc.file_name || "", Date.now()).run();
+    const row = await env.DB.prepare("SELECT id FROM app_releases ORDER BY id DESC LIMIT 1").first();
+    await sendTelegram(env, chatId, "نسخه‌ی " + version + " ذخیره شد. برای اطلاع به همه‌ی کاربران، دکمه‌ی زیر را بزنید.",
+      { inline_keyboard: [[{ text: "📣 اطلاع به همه‌ی کاربران", callback_data: "bcast:" + row.id }]] });
+    return json({ ok: true });
+  }
 
   // Receipts are photos or files. Forward them to the admin with the sender's chat id.
   if ((msg.photo || msg.document) && chatId !== String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
