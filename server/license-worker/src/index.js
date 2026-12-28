@@ -921,6 +921,18 @@ async function handleTelegram(request, env) {
     await env.DB.prepare("INSERT OR IGNORE INTO bot_users (chat_id, first_seen) VALUES (?, ?)").bind(chatId, Date.now()).run();
   }
 
+  // /announce shows the button that tells every user about the newest version.
+  if (text === "/announce" && chatId === String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
+    const rel = await latestRelease(env);
+    if (!rel) {
+      await sendTelegram(env, chatId, "هنوز هیچ نسخه‌ای ذخیره نشده است. اول فایل APK را بفرستید.");
+      return json({ ok: true });
+    }
+    await sendTelegram(env, chatId, "آخرین نسخه: " + rel.version + "\nبرای اطلاع به همه‌ی کاربران، دکمه‌ی زیر را بزنید.",
+      { inline_keyboard: [[{ text: "📣 اطلاع به همه‌ی کاربران", callback_data: "bcast:" + rel.id }]] });
+    return json({ ok: true });
+  }
+
   // The admin sends the new APK here, with the version number as the caption (for example 1.0.4).
   if (msg.document && chatId === String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
     const doc = msg.document;
