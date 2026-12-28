@@ -660,6 +660,7 @@ function mainMenu() {
     [{ text: "🛒 خرید اشتراک", callback_data: "buy" }],
     [{ text: "💳 اطلاعات پرداخت", callback_data: "pay" }],
     [{ text: "💬 پشتیبانی", callback_data: "support" }],
+    [{ text: "⬇️ دانلود اپ", callback_data: "getapk" }],
   ] };
 }
 
