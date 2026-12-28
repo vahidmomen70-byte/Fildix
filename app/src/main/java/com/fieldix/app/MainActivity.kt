@@ -340,9 +340,9 @@ private data class Waypoint(
 
 @Composable
 private fun FieldixApp() {
-    var page by rememberSaveable { mutableStateOf("home") }
-    var selected by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
+    var page by rememberSaveable { mutableStateOf(if (LicenseManager.isSignedIn(context)) "home" else "login") }
+    var selected by rememberSaveable { mutableStateOf("") }
     val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME) }
     var fontScale by rememberSaveable { mutableFloatStateOf(settingsPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)) }
@@ -487,11 +487,12 @@ private fun FieldixApp() {
                 dao = dao,
                 onBack = { page = "home" }
             )
-            "license" -> LicenseScreen(
+            "license", "login" -> LicenseScreen(
                 status = licenseStatus,
                 onLogin = { email, password ->
                     val result = LicenseManager.login(context, email, password)
                     licenseStatus = LicenseManager.getStatus(context)
+                    if (result == null && LicenseManager.isSignedIn(context)) page = "home"
                     result
                 },
                 onRegister = { email, password, first, last -> LicenseManager.register(email, password, first, last) },
@@ -501,6 +502,7 @@ private fun FieldixApp() {
                 onLogout = {
                     LicenseManager.logout(context)
                     licenseStatus = LicenseManager.getStatus(context)
+                    page = "login"
                 },
                 onDeleteAccount = { password -> LicenseManager.deleteAccount(context, password) },
                 onActivate = { code ->
@@ -508,7 +510,7 @@ private fun FieldixApp() {
                     licenseStatus = LicenseManager.getStatus(context)
                     result
                 },
-                onBack = { page = "home" }
+                onBack = { if (LicenseManager.isSignedIn(context)) page = "home" }
             )
             "recorded" -> RecordedPointsScreen(
                 points = points, onBack = { page = "home" },

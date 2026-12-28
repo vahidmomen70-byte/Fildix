@@ -102,6 +102,13 @@ fun LicenseScreen(
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!status.isValid) {
+                    Text(
+                        tr("برای استفاده از برنامه و خرید اشتراک، به بات تلگرام @FildixSupportbot پیام بدهید.", "To use the app and buy a subscription, message the Telegram bot @FildixSupportbot."),
+                        color = LicenseWarn,
+                        fontSize = 13.sp
+                    )
+                }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Icon(
                         if (status.isValid) Icons.Filled.VerifiedUser else Icons.Filled.Key,

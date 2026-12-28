@@ -22,7 +22,7 @@ const PLAN_LABELS = { monthly: "Monthly", quarterly: "Quarterly", semiannual: "S
 const RESET_CODE_MS = 30 * 60 * 1000;
 const GENERIC_LOGIN_FAIL = "ایمیل یا رمز عبور اشتباه است.";
 const DEVICE_RE = /^[0-9a-f]{64}$/;
-const TRIAL_MS = 8 * 24 * 60 * 60 * 1000;
+const TRIAL_MS = 14 * 24 * 60 * 60 * 1000;
 // Sender for reset emails. The domain must be verified in Resend first.
 const RESET_FROM = "Fildix <noreply@fildix.ir>";
 

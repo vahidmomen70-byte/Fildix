@@ -218,6 +218,10 @@ nQIDAQAB
         return true to tr("حساب شما حذف شد.", "Your account was deleted.")
     }
 
+    /** True when this device has a saved session, so the user has signed in before. */
+    fun isSignedIn(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SESSION_TOKEN_KEY, "").orEmpty().isNotBlank()
+
     fun logout(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val token = prefs.getString(SESSION_TOKEN_KEY, "").orEmpty()
