@@ -937,13 +937,10 @@ async function handleTelegram(request, env) {
   // The admin sends the new APK here, with the version number as the caption (for example 1.0.4).
   if (msg.document && chatId === String(env.TELEGRAM_ADMIN_CHAT_ID || "")) {
     const doc = msg.document;
-    const version = String(msg.caption || "").trim();
+    // Without a caption, the version is the upload date (for example 2026-12-28 20:30), so the file can be sent with no caption.
+    const version = String(msg.caption || "").trim() || new Date(Date.now() + 3.5 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
     if (!String(doc.file_name || "").toLowerCase().endsWith(".apk")) {
       await sendTelegram(env, chatId, "این فایل APK نیست. فایل .apk را بفرستید.");
-      return json({ ok: true });
-    }
-    if (!version) {
-      await sendTelegram(env, chatId, "شماره‌ی نسخه را در توضیح فایل (caption) بنویسید، مثلاً 1.0.4.");
       return json({ ok: true });
     }
     if (doc.file_size && doc.file_size > 20 * 1024 * 1024) {
