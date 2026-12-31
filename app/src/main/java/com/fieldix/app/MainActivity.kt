@@ -1675,7 +1675,7 @@ private fun UnifiedPointEntryScreen(
         ) {
             if (expandedSection == 1) item {
                 FormPanel(title = tr("1. WP & CS | اطلاعات نقطه", "1. WP & CS | Point info")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
                                 OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
@@ -1719,7 +1719,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 2) item {
                 FormPanel(title = tr("2. Lithology | سنگ‌شناسی", "2. Lithology | Lithology")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
                         ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
                         ReferenceDropdown("Colour Modifier", colourModifier, { colourModifier = it }, FieldixReferenceData.get("colorModifier"))
@@ -1729,7 +1729,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 3) item {
                 FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         ReferenceDropdown("Mineralisation", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Alt.weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
                         ReferenceDropdown("Alt.moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
@@ -1739,7 +1739,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 4) item {
                 FormPanel(title = tr("4. Structural | اطلاعات ساختاری", "4. Structural | Structural data")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
@@ -1763,7 +1763,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 5) item {
                 FormPanel(title = tr("5. Fault | اطلاعات گسل", "5. Fault | Fault data")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
@@ -1780,7 +1780,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 6) item {
                 FormPanel(title = tr("6. SMP & DESC | نمونه و توضیحات", "6. SMP & DESC | Sample & description")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         InputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
                             Text(tr("آخرین Sample ID ثبت‌شده"), color = SecondaryText, fontSize = 11.sp)
@@ -1837,7 +1837,7 @@ private fun UnifiedPointEntryScreen(
 
             if (expandedSection == 7) item {
                 FormPanel(title = tr("7. Drilling | گمانه", "7. Drilling | Drilling")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
                         InputField(tr("اسم (Name)"), drillName, { drillName = it })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) { InputField(tr("ازیموت (Azimuth)"), drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
@@ -1976,7 +1976,7 @@ private fun DerivedDirectionField(
                     }
                 )
             },
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            modifier = Modifier.weight(1f).padding(vertical = 2.dp).heightIn(min = 52.dp),
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
             textStyle = TextStyle(fontSize = 14.sp),
@@ -2058,7 +2058,7 @@ private fun ReferenceDropdown(
                 }
             },
             singleLine = true,
-            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp).heightIn(min = 52.dp),
             shape = RoundedCornerShape(10.dp),
             textStyle = TextStyle(fontSize = 14.sp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -2110,7 +2110,7 @@ private fun InputField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 52.dp),
         singleLine = true,
         shape = RoundedCornerShape(10.dp),
         textStyle = TextStyle(fontSize = 14.sp),
