@@ -91,17 +91,17 @@ fun LicenseScreen(
             .fillMaxSize()
             .background(LicenseNavy)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(tr("لایسنس FIELDIX"), color = LicenseGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
         // Status card
         Card(
             colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(11.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!status.isValid) {
                     Text(
                         tr("برای استفاده از برنامه و خرید اشتراک، به بات تلگرام @FildixSupportbot پیام بدهید.", "To use the app and buy a subscription, message the Telegram bot @FildixSupportbot."),
@@ -150,9 +150,9 @@ fun LicenseScreen(
         // Device card with copy
         Card(
             colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(11.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("شناسه این دستگاه"), color = LicenseText, fontWeight = FontWeight.SemiBold)
                 Text(tr("این شناسه را برای صدور کد به مالک نرم‌افزار بدهید."), color = LicenseMuted, fontSize = 12.sp)
                 Surface(
@@ -175,13 +175,13 @@ fun LicenseScreen(
         if (locked) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(11.dp)
             ) {
                 Text(
                     tr("این دستگاه قبلاً فعال شده است. کد جدیدی لازم نیست."),
                     color = LicenseMuted,
                     fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth().padding(18.dp)
+                    modifier = Modifier.fillMaxWidth().padding(12.dp)
                 )
             }
         } else {
@@ -192,9 +192,9 @@ fun LicenseScreen(
             )
             Card(
                 colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(11.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (mode != 2) {
                         TabRow(
                             selectedTabIndex = mode,
@@ -213,7 +213,7 @@ fun LicenseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(tr("ایمیل", "Email")) },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(9.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = fieldColors
                     )
@@ -225,7 +225,7 @@ fun LicenseScreen(
                                 modifier = Modifier.weight(1f),
                                 label = { Text(tr("نام", "First name")) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 colors = fieldColors
                             )
                             OutlinedTextField(
@@ -234,7 +234,7 @@ fun LicenseScreen(
                                 modifier = Modifier.weight(1f),
                                 label = { Text(tr("نام خانوادگی", "Last name")) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 colors = fieldColors
                             )
                         }
@@ -246,7 +246,7 @@ fun LicenseScreen(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(tr("کد تأیید ایمیل", "Email code")) },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(9.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = fieldColors
                         )
@@ -262,8 +262,8 @@ fun LicenseScreen(
                                 }
                             },
                             enabled = email.isNotBlank() && !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(9.dp)
                         ) { Text(tr("درخواست کد بازیابی", "Request reset code"), fontWeight = FontWeight.Bold) }
                         Text(
                             tr("کد بازیابی به ایمیل شما ارسال می‌شود. کد و رمز جدید را وارد کنید.", "A reset code is sent to your email. Enter it with your new password."),
@@ -276,7 +276,7 @@ fun LicenseScreen(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(tr("کد بازیابی", "Reset code")) },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(9.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = fieldColors
                         )
@@ -286,7 +286,7 @@ fun LicenseScreen(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(tr("رمز جدید (حداقل ۸ کاراکتر)", "New password (at least 8 characters)")) },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(9.dp),
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             colors = fieldColors
@@ -309,8 +309,8 @@ fun LicenseScreen(
                                 }
                             },
                             enabled = email.isNotBlank() && resetCode.isNotBlank() && newPassword.length >= 8 && !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(9.dp)
                         ) { Text(tr("تغییر رمز", "Change password"), fontWeight = FontWeight.Bold) }
                         TextButton(onClick = { mode = 0; resetFeedback = "" }) {
                             Text(tr("بازگشت به ورود", "Back to sign in"), color = LicenseGreen)
@@ -323,7 +323,7 @@ fun LicenseScreen(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text(tr("رمز عبور", "Password")) },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(9.dp),
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             colors = fieldColors
@@ -360,8 +360,8 @@ fun LicenseScreen(
                                 }
                             },
                             enabled = email.isNotBlank() && (if (mode == 0) password.isNotBlank() else if (awaitingCode) verifyCode.length == 6 else password.length >= 8 && firstName.isNotBlank() && lastName.isNotBlank()) && !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(9.dp)
                         ) {
                             Text(
                                 if (mode == 0) tr("ورود", "Sign in") else if (awaitingCode) tr("تأیید ایمیل", "Confirm email") else tr("ساخت حساب جدید", "Create account"),
@@ -379,9 +379,9 @@ fun LicenseScreen(
             }
             Card(
                 colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(11.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = code,
                         onValueChange = { code = it; feedback = "" },
@@ -389,7 +389,7 @@ fun LicenseScreen(
                         label = { Text(tr("کد لایسنس")) },
                         placeholder = { Text(tr("کد دریافتی را وارد کنید")) },
                         minLines = 3,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(9.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = LicenseText, unfocusedTextColor = LicenseText,
@@ -407,8 +407,8 @@ fun LicenseScreen(
                             }
                         },
                         enabled = code.isNotBlank() && !busy,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(9.dp)
                     ) { Text(tr("فعال‌سازی"), fontWeight = FontWeight.Bold) }
                     if (feedback.isNotBlank()) Text(feedback, color = LicenseGreen, fontSize = 13.sp)
                 }
@@ -423,9 +423,9 @@ fun LicenseScreen(
 
         Card(
             colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(11.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("تماس با پشتیبانی", "Contact support"), color = LicenseText, fontWeight = FontWeight.Bold)
                 SelectionContainer { Text(ADMIN_EMAIL, color = LicenseGreen) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -488,7 +488,7 @@ fun LicenseScreen(
                 onDismissRequest = { if (!deleting) showDelete = false },
                 title = { Text(tr("حذف حساب", "Delete account")) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr(
                             "حساب و دستگاه‌های متصل به آن حذف می‌شوند. نقاط ثبت‌شده‌ی روی این گوشی باقی می‌مانند. برای تأیید، رمز عبور را وارد کنید.",
                             "Your account and its linked devices will be deleted. Points saved on this phone stay on it. Enter your password to confirm."
@@ -531,7 +531,7 @@ fun LicenseScreen(
                 }
             )
         }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(9.dp)) {
             Text(tr("بازگشت"), color = LicenseText)
         }
     }

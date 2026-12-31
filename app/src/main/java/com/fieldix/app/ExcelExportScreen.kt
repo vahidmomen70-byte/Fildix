@@ -61,13 +61,13 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             .fillMaxSize()
             .background(colors.background)
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(tr("خروجی Excel"), style = MaterialTheme.typography.headlineSmall, color = colors.onBackground, fontWeight = FontWeight.SemiBold)
             Text(
-                tr("یک فایل Excel (.xls) با تمام نقاط و اطلاعات شش بخش فرم ساخته می‌شود. داده‌ها فقط خوانده می‌شوند."),
+                tr("یک فایل Excel (.xls) با تمام نقاط و اطلاعات هفت بخش فرم ساخته می‌شود. داده‌ها فقط خوانده می‌شوند.", "Creates an Excel (.xls) file with all points and the information from the seven form sections. Data is only read."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant
             )
@@ -75,9 +75,9 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(11.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExportInfoRow(tr("نام فایل"), fileName)
                 HorizontalDivider(color = colors.outlineVariant)
                 ExportInfoRow(tr("تعداد نقاط"), pointCount?.toString() ?: "...")
@@ -88,9 +88,9 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
 
         Card(
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(11.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("ترتیب ستون‌ها"), style = MaterialTheme.typography.titleMedium, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
                 Text(
                     tr("ستون‌ها مطابق ترتیب بخش‌های فرم هستند: نقطه، سنگ‌شناسی، کانی‌سازی و دگرسانی، ساختار، گسل، نمونه و توضیحات، گمانه. شناسه‌های FID و Id در ابتدای فایل قرار دارند."),
@@ -103,8 +103,8 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
         Button(
             onClick = { createDocument.launch(fileName) },
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(10.dp)
         ) {
             Icon(Icons.Filled.Download, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -121,8 +121,8 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
 
         OutlinedButton(
             onClick = onBack,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(10.dp)
         ) { Text(tr("بازگشت")) }
     }
 }
@@ -140,7 +140,8 @@ private fun ExportInfoRow(label: String, value: String) {
             value,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1.7f)
         )
     }
 }

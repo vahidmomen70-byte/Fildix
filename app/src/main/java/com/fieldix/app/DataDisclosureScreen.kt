@@ -34,8 +34,8 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
             .fillMaxSize()
             .background(pal().navy)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Text(
             tr("پیش از شروع", "Before you start"),

@@ -1,10 +1,8 @@
 package com.fieldix.app
 
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -409,33 +407,52 @@ private fun FieldixApp() {
         migrateLegacyFieldData(context, database)
     }
 
-    val fieldPointRows by dao.observeFieldPoints().collectAsState(initial = emptyList())
+    // Keep the existing database observation and derived lists stable across UI recompositions.
+    val fieldPointFlow = remember(dao) { dao.observeFieldPoints() }
+    val fieldPointRows by fieldPointFlow.collectAsState(initial = emptyList())
 
-    val points = fieldPointRows.map {
-        Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
+    val points = remember(fieldPointRows) {
+        fieldPointRows.map {
+            Waypoint(it.wptNo, it.date, it.geologist, it.profileNo, it.xUtm, it.yUtm, it.zUtm)
+        }
     }
-    val collectionPoints = draftWaypoint?.let { draft -> points.filterNot { it.number == draft.number } + draft } ?: points
-    val lithologyRecords = fieldPointRows.map {
-        LithologyRecord(it.wptNo, it.lithology, it.colour, it.colourModifier, it.contact)
+    val collectionPoints = remember(points, draftWaypoint) {
+        draftWaypoint?.let { draft -> points.filterNot { it.number == draft.number } + draft } ?: points
     }
-    val minAltRecords = fieldPointRows.map {
-        MinAltRecord(it.wptNo, it.mineral, it.weak, it.moderate, it.strong)
+    val lithologyRecords = remember(fieldPointRows) {
+        fieldPointRows.map {
+            LithologyRecord(it.wptNo, it.lithology, it.colour, it.colourModifier, it.contact)
+        }
     }
-    val structuralRecords = fieldPointRows.map {
-        StructuralRecord(it.wptNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
+    val minAltRecords = remember(fieldPointRows) {
+        fieldPointRows.map {
+            MinAltRecord(it.wptNo, it.mineral, it.weak, it.moderate, it.strong)
+        }
     }
-    val faultRecords = fieldPointRows.map {
-        FaultRecord(it.wptNo, it.typeFault, it.faultAzimuth, it.faultDip, it.faultDipDirection, it.rake)
+    val structuralRecords = remember(fieldPointRows) {
+        fieldPointRows.map {
+            StructuralRecord(it.wptNo, it.structure, it.azimuth, it.dip, it.dipDirection, it.length, it.thickness)
+        }
     }
-    val sampleDescRows = fieldPointRows.map {
-        SampleDescEntity(
-            waypointNo = it.wptNo,
-            sampleId = it.anlz,
-            analysisType = it.anlzTyp,
-            property = it.propBhTr,
-            picNum = it.picNum,
-            description = it.description
-        )
+    val faultRecords = remember(fieldPointRows) {
+        fieldPointRows.map {
+            FaultRecord(it.wptNo, it.typeFault, it.faultAzimuth, it.faultDip, it.faultDipDirection, it.rake)
+        }
+    }
+    val sampleDescRows = remember(fieldPointRows) {
+        fieldPointRows.map {
+            SampleDescEntity(
+                waypointNo = it.wptNo,
+                sampleId = it.anlz,
+                analysisType = it.anlzTyp,
+                property = it.propBhTr,
+                picNum = it.picNum,
+                description = it.description
+            )
+        }
+    }
+    val previousSampleIds = remember(fieldPointRows) {
+        fieldPointRows.asReversed().firstOrNull { it.anlz.isNotBlank() }?.let { listOf(it.anlz) } ?: emptyList()
     }
 
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
@@ -540,7 +557,7 @@ private fun FieldixApp() {
             }
             "entry" -> UnifiedPointEntryScreen(
                 points = points,
-                previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.firstOrNull { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
+                previousSampleIds = previousSampleIds,
                 initialRecord = null,
                 onBack = { page = "home" },
                 onSave = { record ->
@@ -556,7 +573,7 @@ private fun FieldixApp() {
                 if (existing == null) PlaceholderScreen(tr("ویرایش نقطه"), tr("اطلاعات نقطه پیدا نشد.")) { page = "recorded" }
                 else UnifiedPointEntryScreen(
                     points = points,
-                    previousSampleIds = fieldPointRows.asReversed().map { it.anlz }.firstOrNull { it.isNotBlank() }?.let { listOf(it) } ?: emptyList(),
+                    previousSampleIds = previousSampleIds,
                     initialRecord = existing,
                     onBack = { page = "recorded" },
                     onSave = { updated -> dao.upsertFieldPoint(updated.copy(id = existing.id, fid = existing.fid)) }
@@ -659,50 +676,16 @@ private fun savePoints(context: Context, points: List<Waypoint>) {
 private fun BackChip(onBack: () -> Unit) {
     FilledTonalButton(
         onClick = onBack,
-        shape = RoundedCornerShape(50),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(10.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MineralGreen.copy(alpha = 0.16f),
             contentColor = MineralGreen
         )
     ) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(4.dp))
         Text(tr("بازگشت"), fontWeight = FontWeight.Medium)
-    }
-}
-
-/** Faint topographic contour arcs in the top-right corner. */
-@Composable
-private fun ContourArcs(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val cx = size.width * 0.85f
-        val cy = size.height * 0.15f
-        var r = size.height * 0.18f
-        repeat(4) { i ->
-            drawCircle(color, radius = r, center = Offset(cx, cy), alpha = 1f - i * 0.18f, style = Stroke(width = 1.dp.toPx()))
-            r += size.height * 0.22f
-        }
-    }
-}
-
-/** Sandstone-like stippling: small dots in a staggered grid. */
-@Composable
-private fun GrainDots(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val step = 8.dp.toPx()
-        val radius = 0.8.dp.toPx()
-        var y = step / 2f
-        var row = 0
-        while (y < size.height) {
-            var x = (if (row % 2 == 0) 0f else step / 2f) + step / 2f
-            while (x < size.width) {
-                drawCircle(color, radius = radius, center = Offset(x, y))
-                x += step
-            }
-            y += step
-            row++
-        }
     }
 }
 
@@ -753,17 +736,11 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.18f))
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            StrataBar(MineralGreen.copy(alpha = 0.5f), Modifier.fillMaxWidth().height(6.dp))
-            Box(Modifier.fillMaxWidth()) {
-                GrainDots(MineralGreen.copy(alpha = 0.10f), Modifier.fillMaxSize())
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-            }
-        }
+        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = content)
     }
 }
 
@@ -771,34 +748,23 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
 private fun HomeTile(title: String, icon: ImageVector, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
-        shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.20f))
     ) {
-        Box(Modifier.fillMaxWidth()) {
-        ContourArcs(accent.copy(alpha = 0.22f), Modifier.fillMaxSize())
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(accent),
+                Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(accent),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val step = size.height / 4f
-                    var y = step
-                    while (y < size.height) {
-                        drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                        y += step
-                    }
-                }
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
-            Text(title, color = MenuText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        }
+            Text(title, color = MenuText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -823,27 +789,27 @@ private fun HomeScreen(
     draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
                     .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f)))),
                 contentAlignment = Alignment.Center
             ) { StrataMark() }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(9.dp))
             Column {
-                Text("FIELDIX", color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("FIELDIX", color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
             }
         }
         if (draftWaypoint != null) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(tr("پیش‌نویس نقطه ${draftWaypoint.number}", "Draft point ${draftWaypoint.number}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                     Text(tr("$pendingCount رکورد در بخش‌های دیگر آماده ذخیره است.", "$pendingCount record(s) in other sections are ready to save."), color = MenuText, fontSize = 12.sp)
                     Button(onClick = onFinalizePoint, modifier = Modifier.fillMaxWidth()) {
@@ -854,36 +820,27 @@ private fun HomeScreen(
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            shape = RoundedCornerShape(26.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+            colors = CardDefaults.cardColors(containerColor = CardSurface),
+            shape = RoundedCornerShape(14.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.20f))
         ) {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f), lerp(MineralGreen, Color.Black, 0.5f))))
-                    .drawBehind {
-                        val step = 22.dp.toPx()
-                        var x = -size.height
-                        while (x < size.width) {
-                            drawLine(Color.White.copy(alpha = 0.10f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.dp.toPx())
-                            x += step
-                        }
-                    }
-                    .padding(24.dp),
+                    .padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(tr("چرخه ثبت نقطه"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(tr("چرخه ثبت نقطه"), color = LightText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    tr("اطلاعات هر شش بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود."),
-                    color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
+                    tr("اطلاعات هر هفت بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود.", "All seven sections are saved for one point in a single form. One save puts all information in one row and prepares the next point form."),
+                    color = SecondaryText, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp
                 )
-                Spacer(Modifier.height(2.dp))
                 Button(
                     onClick = { onSection("WP & CS") },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0F766E))
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MineralGreen, contentColor = OnAccent)
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -891,11 +848,11 @@ private fun HomeScreen(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Color(0xFFF59E0B), Modifier.weight(1f), onRecorded)
             HomeTile(tr("خروجی Excel"), Icons.Filled.Download, Color(0xFF16A34A), Modifier.weight(1f), onExport)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HomeTile(licenseLabel, Icons.Filled.VerifiedUser, Color(0xFF7C3AED), Modifier.weight(1f), onLicense)
             HomeTile(tr("تنظیمات", "Settings"), Icons.Filled.Settings, Color(0xFFE11D48), Modifier.weight(1f), onSettings)
         }
@@ -1375,56 +1332,38 @@ private fun MinAltCell(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** Six section tabs in one row. The selected tab is filled with the primary color. */
+/** Seven existing section tabs; keep their indices and selection behavior unchanged. */
 @Composable
 private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Struct.", "Fault", "SMP & DESC", "Drilling")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, MineralGreen.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-    ) {
-        labels.forEachIndexed { index, label ->
-            if (index > 0) {
-                Canvas(Modifier.width(1.dp).fillMaxHeight()) {
-                    drawLine(
-                        MineralGreen.copy(alpha = 0.6f),
-                        Offset(size.width / 2f, 0f),
-                        Offset(size.width / 2f, size.height),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
-                    )
-                }
-            }
-            val number = index + 1
-            val isSelected = selected == number
-            Column(
-                Modifier
-                    .weight(1f)
-                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .clickable { onSelect(number) }
-                    .padding(vertical = 8.dp, horizontal = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = number.toString(),
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else SecondaryText,
-                    fontSize = 10.sp
-                )
-                Text(
-                    text = label,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MenuText,
-                    fontSize = 9.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 11.sp
-                )
-                if (isSelected) {
-                    StrataBar(MaterialTheme.colorScheme.onPrimary, Modifier.fillMaxWidth().height(3.dp))
+    val rows = labels.withIndex().chunked(4)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        rows.forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                row.forEach { (index, label) ->
+                    val number = index + 1
+                    val isSelected = selected == number
+                    val shape = RoundedCornerShape(8.dp)
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
+                            .clip(shape)
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary else CardSurface)
+                            .border(1.dp, MineralGreen.copy(alpha = if (isSelected) 0.8f else 0.22f), shape)
+                            .clickable { onSelect(number) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(number.toString(), color = if (isSelected) MaterialTheme.colorScheme.onPrimary else SecondaryText, fontSize = 10.sp)
+                        Text(
+                            label,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MenuText,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 13.sp
+                        )
+                    }
                 }
             }
         }
@@ -1437,17 +1376,17 @@ private fun FormPanel(title: String, content: @Composable ColumnScope.() -> Unit
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
-        shape = RoundedCornerShape(14.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(10.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)) {
             Text(
                 title,
                 color = MineralGreen,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 0.dp, vertical = 5.dp)
             )
             content()
         }
@@ -1484,6 +1423,28 @@ private fun AccordionSection(
             if (expanded) {
                 Spacer(Modifier.height(6.dp))
                 content()
+            }
+        }
+    }
+}
+
+/** Preserve the native editors, stacking pairs when the display or chosen font needs more room. */
+@Composable
+private fun CompactFieldPair(
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 290.dp && fontScale <= 1.15f) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.weight(1f)) { first() }
+                Box(Modifier.weight(1f)) { second() }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                first()
+                second()
             }
         }
     }
@@ -1642,17 +1603,17 @@ private fun UnifiedPointEntryScreen(
         autoGpsIfEnabled()
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(tr("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", "WPT_NO: $wptNo  ·  all data in one row"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
         }
 
         FormTabBar(selected = expandedSection, onSelect = { expandedSection = it })
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(7.dp))
 
         LazyColumn(
             modifier = Modifier
@@ -1671,39 +1632,25 @@ private fun UnifiedPointEntryScreen(
                         }
                     ) { _, dragAmount -> drag += dragAmount }
                 },
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (expandedSection == 1) item {
                 FormPanel(title = tr("1. WP & CS | اطلاعات نقطه", "1. WP & CS | Point info")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField(tr("Date (شمسی)"), date, { date = it })
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                InputField("Geologist", geologist, { geologist = it })
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField("Profile_No", profileNo, { profileNo = it })
-                            }
-                        }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CompactFieldPair(
+                            { OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(9.dp), textStyle = TextStyle(fontSize = 14.sp)) },
+                            { InputField(tr("Date (شمسی)"), date, { date = it }) }
+                        )
+                        CompactFieldPair(
+                            { InputField("Geologist", geologist, { geologist = it }) },
+                            { InputField("Profile_No", profileNo, { profileNo = it }) }
+                        )
                         Text(tr("مختصات UTM"), color = MineralGreen, fontWeight = FontWeight.SemiBold)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                InputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
-                            }
-                        }
+                        CompactFieldPair(
+                            { InputField("X_UTM", xUtm, { xUtm = it }, numeric = true) },
+                            { InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true) }
+                        )
+                        InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
                         OutlinedButton(
                             onClick = {
                                 val granted = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -1719,7 +1666,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 2) item {
                 FormPanel(title = tr("2. Lithology | سنگ‌شناسی", "2. Lithology | Lithology")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
                         ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
                         ReferenceDropdown("Colour Modifier", colourModifier, { colourModifier = it }, FieldixReferenceData.get("colorModifier"))
@@ -1729,7 +1676,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 3) item {
                 FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         ReferenceDropdown("Mineralisation", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Alt.weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
                         ReferenceDropdown("Alt.moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
@@ -1739,40 +1686,28 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 4) item {
                 FormPanel(title = tr("4. Structural | اطلاعات ساختاری", "4. Structural | Structural data")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true)
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
-                            }
-                        }
+                        CompactFieldPair(
+                            { InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true) },
+                            { InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true) }
+                        )
                         DerivedDirectionField(label = "DDirection", vertical = dip.trim() == "90", value = dipDirection, manual = dipDirectionManual, onManualChange = { on -> dipDirectionManual = on; if (!on) dipDirection = derivedDipDirection(azimuth) }, onValueChange = { dipDirection = it.filter(Char::isDigit).take(3) })
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                InputField("Length", length, { length = it }, numeric = true)
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField("Thickness", thickness, { thickness = it }, numeric = true)
-                            }
-                        }
+                        CompactFieldPair(
+                            { InputField("Length", length, { length = it }, numeric = true) },
+                            { InputField("Thickness", thickness, { thickness = it }, numeric = true) }
+                        )
                     }
                 }
             }
             if (expandedSection == 5) item {
                 FormPanel(title = tr("5. Fault | اطلاعات گسل", "5. Fault | Fault data")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) {
-                                InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
-                            }
-                            Box(Modifier.weight(1f)) {
-                                InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
-                            }
-                        }
+                        CompactFieldPair(
+                            { InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true) },
+                            { InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
+                        )
                         DerivedDirectionField(label = "Dddirection_Fault", vertical = faultDip.trim() == "90", value = faultDipDirection, manual = faultDipDirectionManual, onManualChange = { on -> faultDipDirectionManual = on; if (!on) faultDipDirection = derivedDipDirection(faultAzimuth) }, onValueChange = { faultDipDirection = it.filter(Char::isDigit).take(3) })
                         InputField(tr("Rake (-90 تا +90)"), rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                     }
@@ -1780,7 +1715,7 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 6) item {
                 FormPanel(title = tr("6. SMP & DESC | نمونه و توضیحات", "6. SMP & DESC | Sample & description")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         InputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
                             Text(tr("آخرین Sample ID ثبت‌شده"), color = SecondaryText, fontSize = 11.sp)
@@ -1801,7 +1736,8 @@ private fun UnifiedPointEntryScreen(
                                 readOnly = true,
                                 label = { Text("Prop_BH/TR") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propertyExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                                modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                singleLine = true, shape = RoundedCornerShape(9.dp), textStyle = TextStyle(fontSize = 14.sp)
                             )
                             ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
                                 listOf("", "BH", "TR").forEach { option ->
@@ -1817,7 +1753,7 @@ private fun UnifiedPointEntryScreen(
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(tr("Pic_Num (هماهنگ با WPT_NO)")) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(9.dp), textStyle = TextStyle(fontSize = 14.sp)
                         )
                         OutlinedTextField(
                             value = description,
@@ -1825,7 +1761,8 @@ private fun UnifiedPointEntryScreen(
                             label = { Text("Describe") },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
-                            maxLines = 6
+                            maxLines = 6,
+                            shape = RoundedCornerShape(9.dp)
                         )
                         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = oldWorks, onCheckedChange = { oldWorks = it })
@@ -1837,12 +1774,12 @@ private fun UnifiedPointEntryScreen(
 
             if (expandedSection == 7) item {
                 FormPanel(title = tr("7. Drilling | گمانه", "7. Drilling | Drilling")) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         InputField(tr("اسم (Name)"), drillName, { drillName = it })
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { InputField(tr("ازیموت (Azimuth)"), drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
-                            Box(Modifier.weight(1f)) { InputField(tr("شیب (Dip)"), drillDip, { drillDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
-                        }
+                        CompactFieldPair(
+                            { InputField(tr("ازیموت (Azimuth)"), drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) },
+                            { InputField(tr("شیب (Dip)"), drillDip, { drillDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
+                        )
                         InputField(tr("عمق پیشنهادی (m)"), drillDepth, { drillDepth = it }, numeric = true)
                     }
                 }
@@ -1938,7 +1875,8 @@ private fun UnifiedPointEntryScreen(
                 }
             },
             enabled = !saving,
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
+            shape = RoundedCornerShape(10.dp)
         ) {
             Text(if (saving) tr("در حال ذخیره...") else if (isEditing) tr("ذخیره تغییرات نقطه") else tr("ذخیره نهایی نقطه و شروع نقطه بعدی"))
         }
@@ -1976,9 +1914,9 @@ private fun DerivedDirectionField(
                     }
                 )
             },
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            modifier = Modifier.weight(1f).padding(vertical = 1.dp),
             singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(9.dp),
             textStyle = TextStyle(fontSize = 14.sp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             colors = OutlinedTextFieldDefaults.colors(
@@ -1998,9 +1936,9 @@ private fun DerivedDirectionField(
 private fun ReadOnlyInputField(label: String, value: String) {
     OutlinedTextField(
         value = value, onValueChange = {}, readOnly = true,
-        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        label = { Text(label) }, modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(9.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen,
             unfocusedBorderColor = SecondaryText.copy(alpha = 0.55f)
@@ -2058,8 +1996,8 @@ private fun ReferenceDropdown(
                 }
             },
             singleLine = true,
-            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
-            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.menuAnchor().fillMaxWidth().padding(vertical = 1.dp),
+            shape = RoundedCornerShape(9.dp),
             textStyle = TextStyle(fontSize = 14.sp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MineralGreen,
@@ -2110,9 +2048,9 @@ private fun InputField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
         singleLine = true,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         textStyle = TextStyle(fontSize = 14.sp),
         keyboardOptions = KeyboardOptions(
             keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
@@ -2143,13 +2081,13 @@ private fun RecordedPointsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("نقاط ثبت‌شده", "Recorded points"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(tr("نقاط ثبت‌شده", "Recorded points"), color = MineralGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             BackChip(onBack)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
@@ -2157,7 +2095,7 @@ private fun RecordedPointsScreen(
             placeholder = { Text(tr("شماره نقطه یا پروفیل را وارد کنید")) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(10.dp),
             trailingIcon = {
                 if (searchQuery.isNotBlank()) {
                     TextButton(onClick = { searchQuery = "" }) { Text(tr("پاک‌کردن")) }
@@ -2171,24 +2109,24 @@ private fun RecordedPointsScreen(
                 cursorColor = MineralGreen
             )
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(tr("نمایش ${filteredPoints.size} از ${points.size} نقطه", "Showing ${filteredPoints.size} of ${points.size} points"), color = SubtleText, fontSize = 12.sp)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(7.dp))
 
         when {
             points.isEmpty() -> Text(tr("هنوز نقطه‌ای ثبت نشده است."), color = MenuText)
             filteredPoints.isEmpty() -> Text(tr("موردی با این شماره نقطه یا پروفیل پیدا نشد."), color = MenuText)
             else -> {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(filteredPoints, key = { it.number }) { point ->
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { onPointClick(point.number) },
                             colors = CardDefaults.cardColors(containerColor = CardSurface),
-                            shape = RoundedCornerShape(18.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                             border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(tr("نقطه ${point.number}", "Point ${point.number}"), color = MineralGreen, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
@@ -2214,10 +2152,10 @@ private fun UnifiedPointDetailsScreen(
     onEdit: () -> Unit,
     onDeletePoint: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("جزئیات نقطه ${record.wptNo}", "Point details ${record.wptNo}"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text(tr("جزئیات نقطه ${record.wptNo}", "Point details ${record.wptNo}"), color = MineralGreen, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text(tr("پروفیل ${record.profileNo}", "Profile ${record.profileNo}"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
@@ -2229,7 +2167,7 @@ private fun UnifiedPointDetailsScreen(
             message = tr("تمام اطلاعات این نقطه در همان ردیف یکپارچه حذف خواهد شد."),
             onConfirm = onDeletePoint
         )
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             item {
                 DetailSection("1. WP & CS", 1) {
                     DetailLine("WPT_NO", record.wptNo)
@@ -2437,9 +2375,9 @@ private fun DetailSection(title: String, count: Int, content: @Composable Column
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(11.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = MineralGreen, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
@@ -2612,23 +2550,23 @@ internal val OnAccent: Color get() = if (pal().isDark) Color(0xFF102A43) else Co
 private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(9.dp))
             .background(if (selected) MenuCardSurface else CardSurface)
-            .border(1.dp, if (selected) accent else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+            .border(1.dp, if (selected) accent else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .heightIn(min = 48.dp).padding(horizontal = 9.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selected) {
             StrataBar(accent, Modifier.width(4.dp).height(28.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(5.dp))
         }
         Box(Modifier.size(14.dp).clip(CircleShape).background(accent))
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             title,
             color = if (selected) MenuText else LightText,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
     }
@@ -2644,12 +2582,12 @@ private fun SettingsSection(
 ) {
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(CardSurface)
-            .border(1.dp, if (expanded) MineralGreen else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (expanded) MineralGreen else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onToggle).heightIn(min = 54.dp).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (expanded) {
@@ -2664,8 +2602,8 @@ private fun SettingsSection(
         }
         if (expanded) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
                 content = content
             )
         }
@@ -2703,9 +2641,9 @@ private fun SettingsScreen(
     )
     val languageOptions = listOf("fa" to tr("فارسی"), "en" to "English")
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("تنظیمات FIELDIX"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(tr("تنظیمات FIELDIX"), color = MineralGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             BackChip(onBack)
         }
@@ -2797,7 +2735,7 @@ private fun SettingsScreen(
                     OutlinedButton(
                         onClick = { onImportReference(key) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(if (referenceFileNames[key].isNullOrBlank()) tr("بارگذاری فایل این فهرست") else tr("جایگزینی فایل این فهرست"))
                     }
@@ -2813,7 +2751,7 @@ private fun SettingsScreen(
             OutlinedButton(
                 onClick = { showResetDialog = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE57373))
             ) {
                 Text(tr("بازنشانی همه داده‌ها"))
@@ -2850,12 +2788,12 @@ private fun SettingsScreen(
 @Composable
 private fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("FIELDIX", color = MineralGreen, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text("FIELDIX", color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text("Field Geology Data Collection System", color = SubtleText, fontSize = 12.sp)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(18.dp))
         AboutRow(tr("نوع سازنده"), tr("شخص حقیقی"))
         AboutRow(tr("نام سازنده"), "Vahid momen")
         AboutRow(tr("نام تجاری"), "FIELDIX")
@@ -2864,7 +2802,7 @@ private fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Text("Designed & Developed by Vahid momen", color = SubtleText, fontSize = 12.sp)
         Text("© FIELDIX – All Rights Reserved", color = SubtleText, fontSize = 11.sp)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
         Button(onClick = onGuide, modifier = Modifier.fillMaxWidth()) { Text(tr("راهنمای استفاده")) }
         Spacer(Modifier.height(10.dp))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("بازگشت")) }
@@ -2873,9 +2811,9 @@ private fun AboutScreen(onBack: () -> Unit, onGuide: () -> Unit) {
 
 @Composable
 private fun AboutRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = SecondaryText)
-        Text(value, color = LightText, fontWeight = FontWeight.Medium)
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = SecondaryText, modifier = Modifier.weight(1f))
+        Text(value, color = LightText, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.7f), textAlign = TextAlign.End)
     }
 }
 
@@ -2921,8 +2859,8 @@ private val GuideSections = listOf(
 
 @Composable
 private fun GuideScreen(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Text(tr("راهنمای استفاده"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Text(tr("راهنمای استفاده"), color = MineralGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             GuideSections.forEach { section ->
@@ -2941,9 +2879,9 @@ private fun GuideScreen(onBack: () -> Unit) {
 
 @Composable
 private fun PlaceholderScreen(title: String, detail: String, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
-        Text(title, color = MineralGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(18.dp))
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
+        Text(title, color = MineralGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
         Text(detail, color = LightText, fontSize = 15.sp)
         Spacer(Modifier.weight(1f))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("بازگشت")) }

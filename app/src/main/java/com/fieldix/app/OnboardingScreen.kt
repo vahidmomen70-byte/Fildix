@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -63,7 +64,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(pal().navy)
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -75,16 +76,16 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 Modifier
-                    .size(88.dp)
+                    .size(68.dp)
                     .clip(CircleShape)
                     .background(pal().accent),
                 contentAlignment = Alignment.Center
             ) {
-                Text("${index + 1}", color = pal().navy, fontWeight = FontWeight.Bold, fontSize = 30.sp)
+                Text("${index + 1}", color = pal().navy, fontWeight = FontWeight.Bold, fontSize = 26.sp)
             }
             Text(
                 page.title,
@@ -102,7 +103,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             )
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 pages.indices.forEach { i ->
                     Box(
@@ -122,7 +123,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 }
                 Button(
                     onClick = { if (last) onDone() else index++ },
-                    modifier = Modifier.weight(if (index > 0) 2f else 1f).height(50.dp),
+                    modifier = Modifier.weight(if (index > 0) 2f else 1f).heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = pal().accent, contentColor = pal().navy)
                 ) {
                     Text(

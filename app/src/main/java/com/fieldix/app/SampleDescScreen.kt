@@ -42,7 +42,7 @@ internal fun SampleDescScreen(
         sampleIds.filter { sampleId.isBlank() || it.contains(sampleId, ignoreCase = true) }.take(8)
     }
 
-    Column(Modifier.fillMaxSize().background(SampleNavy).padding(horizontal = 18.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxSize().background(SampleNavy).padding(horizontal = 12.dp, vertical = 9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("SMP & DESC", color = SampleGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
@@ -52,7 +52,7 @@ internal fun SampleDescScreen(
         Spacer(Modifier.height(10.dp))
         if (pointNumbers.isEmpty()) Text(tr("برای ثبت نمونه، ابتدا یک نقطه در بخش WP & CS ثبت کنید."), color = SampleGreen)
 
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             item {
                 OutlinedTextField(
                     value = waypoint,
@@ -141,8 +141,8 @@ internal fun SampleDescScreen(
                 Text(tr("سوابق ثبت‌شده"), color = SampleGreen, fontWeight = FontWeight.SemiBold)
             }
             items(records.asReversed()) { record ->
-                Card(colors = CardDefaults.cardColors(containerColor = SampleCard), shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = SampleCard), shape = RoundedCornerShape(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
                         Text(tr("نقطه ${record.waypointNo}  |  Sample ID: ${record.sampleId}", "Point ${record.waypointNo}  |  Sample ID: ${record.sampleId}"), color = SampleGreen, fontWeight = FontWeight.Bold)
                         Text("Anlz_Typ: ${record.analysisType}  |  Prop_BH/TR: ${record.property}", color = SampleText)
                         Text("Pic_Num: ${record.picNum}", color = SampleText)
