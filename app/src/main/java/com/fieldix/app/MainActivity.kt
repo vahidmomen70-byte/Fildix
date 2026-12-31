@@ -1639,6 +1639,10 @@ private fun UnifiedPointEntryScreen(
         typeFault = ""; faultAzimuth = ""; faultDip = ""; faultDipDirection = ""; rake = ""
         anlz = ""; anlzTyp = ""; propBhTr = ""; description = ""
         drillName = ""; drillAzimuth = ""; drillDip = ""; drillDepth = ""; oldWorks = false
+        expandedSection = 2
+        dipDirectionManual = false
+        faultDipDirectionManual = false
+        propertyExpanded = false
         autoGpsIfEnabled()
     }
 
@@ -1646,7 +1650,7 @@ private fun UnifiedPointEntryScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text(tr("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", "WPT_NO: $wptNo  ·  all data in one row"), color = SubtleText, fontSize = 12.sp)
+                Text("WPT_NO: $wptNo", color = MineralGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
             BackChip(onBack)
         }
