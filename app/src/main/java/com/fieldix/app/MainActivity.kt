@@ -139,14 +139,14 @@ private val DEFAULT_THEME = "telegram"
 internal fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
 private val Navy: Color get() = pal().navy
 private val CardSurface: Color get() = pal().card
-private val MenuCardSurface: Color get() = pal().menuCard
+internal val MenuCardSurface: Color get() = pal().menuCard
 internal val MineralGreen: Color get() = pal().accent
 private val FormBackground: Color get() = pal().formBg
-private val LightText: Color get() = pal().text
+internal val LightText: Color get() = pal().text
 private val MenuText: Color get() = pal().menuText
 private val SecondaryText: Color get() = pal().secondary
 /** Muted text drawn directly on the screen background (not inside a card). */
-private val SubtleText: Color get() = MenuText.copy(alpha = 0.72f)
+internal val SubtleText: Color get() = MenuText.copy(alpha = 0.72f)
 private const val PREFS = "fieldix_local_data"
 private const val PREF_DEFAULT_GEOLOGIST = "default_geologist"
 private const val PREF_KEEP_SCREEN_ON = "keep_screen_on"
