@@ -97,7 +97,8 @@ import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
 import com.fieldix.app.licensing.AccountEntryScreen
 
-private var activeThemeKey by mutableStateOf("desert")
+private const val DEFAULT_THEME = "light"
+private var activeThemeKey by mutableStateOf(DEFAULT_THEME)
 
 /** One complete palette for a theme. */
 internal data class ThemePalette(
@@ -120,24 +121,22 @@ private fun mineralPalette(
 ): ThemePalette = ThemePalette(dark, argb(bg), argb(card), argb(selected), argb(accent), argb(bg), argb(text), argb(text), argb(muted))
 
 private val THEMES: Map<String, ThemePalette> = mapOf(
-    "desert" to mineralPalette(false, 0xFFF7F5F2, 0xFFFFFFFF, 0xFFEEE8DF, 0xFF815E46, 0xFF292722, 0xFF706B64),
-    "slate" to mineralPalette(false, 0xFFF1F3F5, 0xFFFFFFFF, 0xFFE2E8EC, 0xFF405B6B, 0xFF22292F, 0xFF66717A),
-    "forest" to mineralPalette(false, 0xFFF1F5F2, 0xFFFFFFFF, 0xFFE0ECE4, 0xFF32654F, 0xFF22332A, 0xFF61736A),
-    "amber" to mineralPalette(true, 0xFF141619, 0xFF202326, 0xFF2D2B27, 0xFFE6B87B, 0xFFF4F1E9, 0xFFB5B0A5),
-    "mist" to mineralPalette(false, 0xFFF3F6F7, 0xFFFFFFFF, 0xFFE6EFF1, 0xFF3E6E7C, 0xFF243238, 0xFF65747B),
-    "s_desert" to mineralPalette(false, 0xFFF8F3F2, 0xFFFFFFFF, 0xFFF1E2E2, 0xFF914B5D, 0xFF342A2E, 0xFF77676C),
-    "s_slate" to mineralPalette(true, 0xFF101C21, 0xFF19282D, 0xFF223B3D, 0xFF79C8BD, 0xFFE8F2F1, 0xFFA0B6BA),
-    "s_forest" to mineralPalette(false, 0xFFF1F6F4, 0xFFFFFFFF, 0xFFDDEFE7, 0xFF2C6F5D, 0xFF233832, 0xFF5D746D),
-    "s_amber" to mineralPalette(true, 0xFF20191B, 0xFF2D2426, 0xFF3D3031, 0xFFDEA381, 0xFFF6EDEA, 0xFFC0AAA4),
-    "s_mist" to mineralPalette(false, 0xFFF5F3F8, 0xFFFFFFFF, 0xFFE8E3F2, 0xFF665785, 0xFF302C3A, 0xFF746B82),
-    "spring" to mineralPalette(false, 0xFFF5F7F1, 0xFFFFFFFF, 0xFFE5EEDC, 0xFF537344, 0xFF2D3526, 0xFF687360),
-    "summer" to mineralPalette(false, 0xFFFBF7F0, 0xFFFFFFFF, 0xFFF4E8D3, 0xFF8E5B28, 0xFF382D21, 0xFF796B58),
-    "autumn" to mineralPalette(true, 0xFF211B17, 0xFF2D251F, 0xFF3E3026, 0xFFD3A077, 0xFFF6ECE2, 0xFFC1AC98),
-    "winter" to mineralPalette(false, 0xFFF1F5F8, 0xFFFFFFFF, 0xFFE0EAF1, 0xFF426580, 0xFF223342, 0xFF64798A),
-    "telegram" to mineralPalette(false, 0xFFF4F6F8, 0xFFFFFFFF, 0xFFE3EFF7, 0xFF286D98, 0xFF202D36, 0xFF647582),
+    "dark" to mineralPalette(true, 0xFF111719, 0xFF1B2423, 0xFF234035, 0xFFA1E5BD, 0xFFE2E9E5, 0xFFA0AEA8),
+    "light" to mineralPalette(false, 0xFFF4F6F9, 0xFFFFFFFF, 0xFFE2ECF7, 0xFF2469B8, 0xFF18283C, 0xFF53657C),
+    "earth" to mineralPalette(false, 0xFFF4EEE3, 0xFFFBF7EB, 0xFFE5D7C3, 0xFF805333, 0xFF3A362C, 0xFF6F604D),
+    "hybrid" to mineralPalette(false, 0xFFEDF1F3, 0xFFFFFFFF, 0xFFE4F2EF, 0xFF176B5D, 0xFF20343C, 0xFF52666E),
 )
-private val DEFAULT_THEME = "telegram"
-internal fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
+
+/** Migrate the old 15 choices to their closest new theme; do not reset other preferences. */
+private fun normalizeThemeKey(key: String?): String = when (key) {
+    "dark", "amber", "s_slate", "s_amber", "autumn" -> "dark"
+    "earth", "desert", "s_desert", "summer" -> "earth"
+    "hybrid", "forest", "s_forest", "spring" -> "hybrid"
+    "light", "slate", "mist", "s_mist", "winter", "telegram" -> "light"
+    else -> DEFAULT_THEME
+}
+
+internal fun pal(): ThemePalette = THEMES.getValue(normalizeThemeKey(activeThemeKey))
 private val Navy: Color get() = pal().navy
 private val CardSurface: Color get() = pal().card
 internal val MenuCardSurface: Color get() = pal().menuCard
@@ -166,7 +165,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         activeWptKey = ProjectStore.nextKey(ProjectStore.activeId(this))
         val appPrefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        activeThemeKey = appPrefs.getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME
+        val storedThemeKey = appPrefs.getString("theme_mode", DEFAULT_THEME)
+        activeThemeKey = normalizeThemeKey(storedThemeKey)
+        if (storedThemeKey != activeThemeKey) {
+            appPrefs.edit().putString("theme_mode", activeThemeKey).apply()
+        }
         activeLanguage = appPrefs.getString(PREF_LANGUAGE, "fa") ?: "fa"
         setContent {
             val scheme = if (pal().isDark) darkColorScheme(
@@ -375,9 +378,9 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
     LaunchedEffect(Unit) { DailyExcelWorker.schedule(context.applicationContext) }
     var selected by rememberSaveable { mutableStateOf("") }
     val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME) }
+    var selectedTheme by rememberSaveable { mutableStateOf(normalizeThemeKey(settingsPrefs.getString("theme_mode", DEFAULT_THEME))) }
     var fontScale by rememberSaveable { mutableFloatStateOf(settingsPrefs.getFloat("font_scale", 1.0f).coerceIn(0.8f, 1.4f)) }
-    SideEffect { activeThemeKey = selectedTheme }
+    SideEffect { activeThemeKey = normalizeThemeKey(selectedTheme) }
     LaunchedEffect(Unit) { activeLanguage = settingsPrefs.getString(PREF_LANGUAGE, "fa") ?: "fa" }
     val baseDensity = LocalDensity.current
     val database = remember(context) { FieldixDatabase.getInstance(context) }
@@ -514,7 +517,7 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
             "about" -> AboutScreen(onBack = { page = "home" }, onGuide = { page = "guide" })
             "guide" -> GuideScreen { page = "about" }
             "settings" -> SettingsScreen(
-                selectedTheme = selectedTheme, fontScale = fontScale,
+                selectedTheme = normalizeThemeKey(selectedTheme), fontScale = fontScale,
                 referenceFileNames = referenceFileNames,
                 onImportReference = { key ->
                     activeReferenceKey = key
@@ -1381,9 +1384,13 @@ private fun MinAltCell(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Struct.", "Fault", "SMP & DESC", "Drilling")
+    // The hybrid theme contrasts a deep teal tab strip with light form cards.
+    val hybrid = normalizeThemeKey(activeThemeKey) == "hybrid"
+    val tabBarSurface = if (hybrid) Color(0xFF18333B) else CardSurface
+    val tabLabel = if (hybrid) Color(0xFFE2F0ED) else LightText
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp).height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(14.dp)).background(CardSurface)
+            .clip(RoundedCornerShape(14.dp)).background(tabBarSurface)
             .border(1.dp, SecondaryText.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1398,7 +1405,7 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    label, color = if (isSelected) MineralGreen else LightText,
+                    label, color = if (isSelected) MineralGreen else tabLabel,
                     modifier = Modifier.padding(vertical = 7.dp, horizontal = 1.dp),
                     fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 11.sp
@@ -2803,12 +2810,10 @@ private fun SettingsScreen(
             .getOrNull().orEmpty()
     }
     val themeOptions = listOf(
-        "desert" to tr("صحرایی"), "slate" to tr("سنگ"), "forest" to tr("جنگل"), "amber" to tr("شب‌تاب"), "mist" to tr("مه"),
-        "s_desert" to tr("صحرایی سوررئال"), "s_slate" to tr("سنگ سوررئال"), "s_forest" to tr("جنگل سوررئال"),
-        "s_amber" to tr("شب‌تاب سوررئال"), "s_mist" to tr("مه سوررئال"),
-        "spring" to tr("بهار", "Spring"), "summer" to tr("تابستان", "Summer"),
-        "autumn" to tr("پاییز", "Autumn"), "winter" to tr("زمستان", "Winter"),
-        "telegram" to tr("تلگرامی", "Telegram")
+        "dark" to tr("تیره حرفه‌ای", "Professional dark"),
+        "light" to tr("روشن مینیمال", "Minimal light"),
+        "earth" to tr("زمین‌شناسی خاکی", "Earth geology"),
+        "hybrid" to tr("ترکیبی مدرن", "Modern hybrid")
     )
     val languageOptions = listOf("fa" to tr("فارسی"), "en" to "English")
 
