@@ -1608,10 +1608,10 @@ private fun UnifiedPointEntryScreen(
         ) {
             if (expandedSection == 1) item {
                 FormPanel(title = tr("1. WP & CS | اطلاعات نقطه", "1. WP & CS | Point info"), glyph = FieldGlyph.WAYPOINT) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                OutlinedTextField(
+                                PointOutlinedField(
                                     value = wptNo,
                                     onValueChange = { input ->
                                         manualWaypointNumber = true
@@ -1619,34 +1619,32 @@ private fun UnifiedPointEntryScreen(
                                         message = ""
                                     },
                                     readOnly = isEditing || saving,
-                                    label = { Text("WPT_NO") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
+                                    label = "WPT_NO",
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                 )
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField(tr("Date (شمسی)"), date, { date = it })
+                                PointInputField(tr("Date (شمسی)"), date, { date = it })
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                InputField("Geologist", geologist, { geologist = it })
+                                PointInputField("Geologist", geologist, { geologist = it })
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField("Profile_No", profileNo, { profileNo = it })
+                                PointInputField("Profile_No", profileNo, { profileNo = it })
                             }
                         }
                         Text(tr("مختصات UTM"), color = MineralGreen, fontWeight = FontWeight.SemiBold)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                InputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
+                                PointInputField("X_UTM", xUtm, { xUtm = it }, numeric = true)
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
+                                PointInputField("Y_UTM", yUtm, { yUtm = it }, numeric = true)
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
+                                PointInputField("Z_UTM", zUtm, { zUtm = it }, numeric = true)
                             }
                         }
                         OutlinedButton(
@@ -1664,17 +1662,17 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 2) item {
                 FormPanel(title = tr("2. Lithology | سنگ‌شناسی", "2. Lithology | Lithology"), glyph = FieldGlyph.LITHOLOGY) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
                         ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
                         ReferenceDropdown("Colour Modifier", colourModifier, { colourModifier = it }, FieldixReferenceData.get("colorModifier"))
-                        InputField("Contact", contact, { contact = it })
+                        PointInputField("Contact", contact, { contact = it })
                     }
                 }
             }
             if (expandedSection == 3) item {
                 FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration"), glyph = FieldGlyph.MINERAL) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Mineralisation", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Alt.weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
                         ReferenceDropdown("Alt.moderate", moderate, { moderate = it }, FieldixReferenceData.get("alterationModerate"))
@@ -1684,23 +1682,23 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 4) item {
                 FormPanel(title = tr("4. Structural | اطلاعات ساختاری", "4. Structural | Structural data"), glyph = FieldGlyph.STRUCTURE) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                InputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true)
+                                PointInputField("Azimut_lay (000–360)", azimuth, { azimuth = it.filter(Char::isDigit).take(3); if (!dipDirectionManual) dipDirection = derivedDipDirection(azimuth) }, numeric = true)
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                                PointInputField("Dip (00–90)", dip, { dip = it.filter(Char::isDigit).take(2) }, numeric = true)
                             }
                         }
                         DerivedDirectionField(label = "DDirection", vertical = dip.trim() == "90", value = dipDirection, manual = dipDirectionManual, onManualChange = { on -> dipDirectionManual = on; if (!on) dipDirection = derivedDipDirection(azimuth) }, onValueChange = { dipDirection = it.filter(Char::isDigit).take(3) })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                InputField("Length", length, { length = it }, numeric = true)
+                                PointInputField("Length", length, { length = it }, numeric = true)
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField("Thickness", thickness, { thickness = it }, numeric = true)
+                                PointInputField("Thickness", thickness, { thickness = it }, numeric = true)
                             }
                         }
                     }
@@ -1708,25 +1706,25 @@ private fun UnifiedPointEntryScreen(
             }
             if (expandedSection == 5) item {
                 FormPanel(title = tr("5. Fault | اطلاعات گسل", "5. Fault | Fault data"), glyph = FieldGlyph.FAULT) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                InputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
+                                PointInputField("Azim_Fault (000–360)", faultAzimuth, { faultAzimuth = it.filter(Char::isDigit).take(3); if (!faultDipDirectionManual) faultDipDirection = derivedDipDirection(faultAzimuth) }, numeric = true)
                             }
                             Box(Modifier.weight(1f)) {
-                                InputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
+                                PointInputField("Dip_Fault (00–90)", faultDip, { faultDip = it.filter(Char::isDigit).take(2) }, numeric = true)
                             }
                         }
                         DerivedDirectionField(label = "Dddirection_Fault", vertical = faultDip.trim() == "90", value = faultDipDirection, manual = faultDipDirectionManual, onManualChange = { on -> faultDipDirectionManual = on; if (!on) faultDipDirection = derivedDipDirection(faultAzimuth) }, onValueChange = { faultDipDirection = it.filter(Char::isDigit).take(3) })
-                        InputField(tr("Rake (-90 تا +90)"), rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
+                        PointInputField(tr("Rake (-90 تا +90)"), rake, { rake = it.filterIndexed { index, ch -> ch.isDigit() || (ch == '-' && index == 0) }.take(3) }, numeric = true)
                     }
                 }
             }
             if (expandedSection == 6) item {
                 FormPanel(title = tr("6. SMP & DESC | نمونه و توضیحات", "6. SMP & DESC | Sample & description"), glyph = FieldGlyph.SAMPLE) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField("Sample ID", anlz, { anlz = it })
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PointInputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
                             Text(tr("آخرین Sample ID ثبت‌شده"), color = SecondaryText, fontSize = 11.sp)
                             previousSampleIds.forEach { sampleSuggestion ->
@@ -1735,18 +1733,18 @@ private fun UnifiedPointEntryScreen(
                                 }
                             }
                         }
-                        InputField("Anlz_Typ", anlzTyp, { anlzTyp = it })
+                        PointInputField("Anlz_Typ", anlzTyp, { anlzTyp = it })
                         ExposedDropdownMenuBox(
                             expanded = propertyExpanded,
                             onExpandedChange = { propertyExpanded = !propertyExpanded }
                         ) {
-                            OutlinedTextField(
+                            PointOutlinedField(
                                 value = propBhTr,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Prop_BH/TR") },
+                                label = "Prop_BH/TR",
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = propertyExpanded) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth()
+                                modifier = Modifier.menuAnchor()
                             )
                             ExposedDropdownMenu(expanded = propertyExpanded, onDismissRequest = { propertyExpanded = false }) {
                                 listOf("", "BH", "TR").forEach { option ->
@@ -1757,18 +1755,17 @@ private fun UnifiedPointEntryScreen(
                                 }
                             }
                         }
-                        OutlinedTextField(
+                        PointOutlinedField(
                             value = wptNo,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(tr("Pic_Num (هماهنگ با WPT_NO)")) },
-                            modifier = Modifier.fillMaxWidth()
+                            label = tr("Pic_Num (هماهنگ با WPT_NO)")
                         )
-                        OutlinedTextField(
+                        PointOutlinedField(
                             value = description,
                             onValueChange = { description = it },
-                            label = { Text("Describe") },
-                            modifier = Modifier.fillMaxWidth(),
+                            label = "Describe",
+                            singleLine = false,
                             minLines = 3,
                             maxLines = 6
                         )
@@ -1782,13 +1779,13 @@ private fun UnifiedPointEntryScreen(
 
             if (expandedSection == 7) item {
                 FormPanel(title = tr("7. Drilling | گمانه", "7. Drilling | Drilling"), glyph = FieldGlyph.DRILL) {
-                    Column(Modifier.fillMaxWidth().padding(13.dp)) {
-                        InputField(tr("اسم (Name)"), drillName, { drillName = it })
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PointInputField(tr("اسم (Name)"), drillName, { drillName = it })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.weight(1f)) { InputField(tr("ازیموت (Azimuth)"), drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
-                            Box(Modifier.weight(1f)) { InputField(tr("شیب (Dip)"), drillDip, { drillDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
+                            Box(Modifier.weight(1f)) { PointInputField(tr("ازیموت (Azimuth)"), drillAzimuth, { drillAzimuth = it.filter(Char::isDigit).take(3) }, numeric = true) }
+                            Box(Modifier.weight(1f)) { PointInputField(tr("شیب (Dip)"), drillDip, { drillDip = it.filter(Char::isDigit).take(2) }, numeric = true) }
                         }
-                        InputField(tr("عمق پیشنهادی (m)"), drillDepth, { drillDepth = it }, numeric = true)
+                        PointInputField(tr("عمق پیشنهادی (m)"), drillDepth, { drillDepth = it }, numeric = true)
                     }
                 }
             }
@@ -1921,29 +1918,18 @@ private fun DerivedDirectionField(
     vertical: Boolean = false
 ) {
     val editable = manual && !vertical
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        PointOutlinedField(
             value = if (vertical) "" else value,
             onValueChange = { if (editable) onValueChange(it) },
             readOnly = !editable,
-            label = {
-                Text(
-                    when {
-                        vertical -> "$label (Dip 90°: leave empty)"
-                        manual -> "$label (manual)"
-                        else -> "$label (auto)"
-                    }
-                )
+            label = when {
+                vertical -> "$label (Dip 90°: leave empty)"
+                manual -> "$label (manual)"
+                else -> "$label (auto)"
             },
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            textStyle = TextStyle(fontSize = 14.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MineralGreen, focusedLabelColor = MineralGreen, cursorColor = MineralGreen,
-                unfocusedBorderColor = SecondaryText.copy(alpha = 0.35f)
-            )
+            modifier = Modifier.weight(1f),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
         if (!vertical) {
             TextButton(onClick = { onManualChange(!manual) }) {
@@ -2006,12 +1992,12 @@ private fun ReferenceDropdown(
     val typedKnown = options.any { it.abbreviation.equals(typed, ignoreCase = true) || it.name.equals(typed, ignoreCase = true) } ||
         customTerms.any { it.equals(typed, ignoreCase = true) }
 
-    Column {
+    Column(Modifier.fillMaxWidth()) {
     ExposedDropdownMenuBox(
         expanded = expanded && !manualEntry,
         onExpandedChange = { if (!manualEntry) expanded = it }
     ) {
-        OutlinedTextField(
+        PointOutlinedField(
             value = value,
             onValueChange = { input ->
                 if (!manualEntry && input.startsWith("  ")) {
@@ -2026,21 +2012,13 @@ private fun ReferenceDropdown(
                     }
                 }
             },
-            label = { Text(label) },
+            label = label,
             trailingIcon = {
                 if (!manualEntry) {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 }
             },
-            singleLine = true,
-            modifier = Modifier.menuAnchor().fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
-            shape = RoundedCornerShape(10.dp),
-            textStyle = TextStyle(fontSize = 14.sp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MineralGreen,
-                focusedLabelColor = MineralGreen,
-                cursorColor = MineralGreen
-            )
+            modifier = Modifier.menuAnchor()
         )
         if (!manualEntry) {
             ExposedDropdownMenu(
@@ -2072,8 +2050,7 @@ private fun ReferenceDropdown(
                 onClick = {
                     CustomTerms.add(context, label, typed)
                     customVersion++
-                },
-                modifier = Modifier.padding(start = 8.dp)
+                }
             ) { Text(tr("ذخیره «$typed» در فهرست", "Save \"$typed\" to the list"), color = MineralGreen, fontSize = 13.sp) }
         }
     }
@@ -2085,6 +2062,56 @@ private fun CheckValue(label: String, value: String, onCheckedChange: (Boolean) 
         Checkbox(checked = value.isNotBlank(), onCheckedChange = onCheckedChange)
         Text(label, color = LightText, fontSize = 12.sp)
     }
+}
+
+/** Unified point-entry field sizing; minimum height preserves room at larger font scales. */
+@Composable
+private fun PointOutlinedField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 12.sp) },
+        modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
+        readOnly = readOnly,
+        trailingIcon = trailingIcon,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        shape = RoundedCornerShape(12.dp),
+        textStyle = TextStyle(fontSize = 14.sp),
+        keyboardOptions = keyboardOptions,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MineralGreen,
+            focusedLabelColor = MineralGreen,
+            cursorColor = MineralGreen,
+            unfocusedBorderColor = SecondaryText.copy(alpha = 0.35f)
+        )
+    )
+}
+
+@Composable
+private fun PointInputField(
+    label: String, value: String, onValueChange: (String) -> Unit, numeric: Boolean = false
+) {
+    PointOutlinedField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text
+        )
+    )
 }
 
 @Composable
