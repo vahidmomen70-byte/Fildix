@@ -61,7 +61,7 @@ fun ProjectsScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = newName,
                 onValueChange = { newName = it },
-                label = { Text(tr("نام پروژه، مثلاً ۱۰۰۰ اصفهان", "Project name, e.g. 1000 Isfahan")) },
+                label = { Text(tr("نام پروژه", "Project name")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
