@@ -1,11 +1,5 @@
 package com.fieldix.app
 
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,7 +47,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Terrain
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
@@ -72,7 +65,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -119,23 +111,27 @@ internal data class ThemePalette(
 
 private fun argb(hex: Long): Color = Color(hex)
 
-/** The ten themes. Surreal variants use a solid colour here; their gradients are approximated. */
+/** Neutral editorial surfaces, mineral-inspired accents, and high-contrast text. */
+private fun mineralPalette(
+    dark: Boolean, bg: Long, card: Long, selected: Long, accent: Long, text: Long, muted: Long
+): ThemePalette = ThemePalette(dark, argb(bg), argb(card), argb(selected), argb(accent), argb(bg), argb(text), argb(text), argb(muted))
+
 private val THEMES: Map<String, ThemePalette> = mapOf(
-    "desert" to ThemePalette(false, argb(0xFFF6EFE4), argb(0xFFFFFDF8), argb(0xFFEBDCC6), argb(0xFF8B5E3C), argb(0xFFF6EFE4), argb(0xFF3A2A1E), argb(0xFF3A2A1E), argb(0xFF8A7360)),
-    "slate" to ThemePalette(false, argb(0xFFEEF1F4), argb(0xFFFFFFFF), argb(0xFFD5DEE6), argb(0xFF2F4858), argb(0xFFEEF1F4), argb(0xFF1B2A36), argb(0xFF1B2A36), argb(0xFF6B7C8A)),
-    "forest" to ThemePalette(false, argb(0xFFF1F6EE), argb(0xFFFFFFFF), argb(0xFFDCE9D5), argb(0xFF4A6B3A), argb(0xFFF1F6EE), argb(0xFF1F2E1A), argb(0xFF1F2E1A), argb(0xFF6A7A62)),
-    "amber" to ThemePalette(true, argb(0xFF1B1410), argb(0xFF2A201A), argb(0xFF4A3A2C), argb(0xFFE0A030), argb(0xFF1B1410), argb(0xFFF5EBDD), argb(0xFFF5EBDD), argb(0xFFA8957F)),
-    "mist" to ThemePalette(false, argb(0xFFEEF3F6), argb(0xFFFFFFFF), argb(0xFFD4E2EA), argb(0xFF5B8FA8), argb(0xFFEEF3F6), argb(0xFF1E2B33), argb(0xFF1E2B33), argb(0xFF71828C)),
-    "s_desert" to ThemePalette(false, argb(0xFFFFE7C7), argb(0xFFFFFBF5), argb(0xFFF9C6E0), argb(0xFFE94B8A), argb(0xFFFFE7C7), argb(0xFF4A1E3C), argb(0xFF4A1E3C), argb(0xFF9A5B7E)),
-    "s_slate" to ThemePalette(true, argb(0xFF0F1B2D), argb(0xFF1A2A40), argb(0xFF3B1F5C), argb(0xFF00C2A8), argb(0xFF0F1B2D), argb(0xFFE6F1FF), argb(0xFFE6F1FF), argb(0xFF8FA7C7)),
-    "s_forest" to ThemePalette(false, argb(0xFFE0F7EC), argb(0xFFFFFFFF), argb(0xFFD4E8FF), argb(0xFF2E9E6A), argb(0xFFE0F7EC), argb(0xFF173B2A), argb(0xFF173B2A), argb(0xFF5C7A6B)),
-    "s_amber" to ThemePalette(true, argb(0xFF2B0B3A), argb(0xFF3D1A3F), argb(0xFF7A1F3D), argb(0xFFFFB347), argb(0xFF2B0B3A), argb(0xFFFFF1E0), argb(0xFFFFF1E0), argb(0xFFFFC9A3)),
-    "s_mist" to ThemePalette(false, argb(0xFFDDE7FF), argb(0xFFFFFFFF), argb(0xFFF5D9FF), argb(0xFF4F6BED), argb(0xFFDDE7FF), argb(0xFF1F2A44), argb(0xFF1F2A44), argb(0xFF667391)),
-    "spring" to ThemePalette(false, argb(0xFFF4FAF0), argb(0xFFFFFFFF), argb(0xFFD9F0D0), argb(0xFF5FA052), argb(0xFFF4FAF0), argb(0xFF1F3320), argb(0xFF1F3320), argb(0xFF5A7A5C)),
-    "summer" to ThemePalette(false, argb(0xFFFFF8E6), argb(0xFFFFFFFF), argb(0xFFFFE3B3), argb(0xFFF28C28), argb(0xFFFFF8E6), argb(0xFF3A2410), argb(0xFF3A2410), argb(0xFF8A6A4A)),
-    "autumn" to ThemePalette(true, argb(0xFF2A1A12), argb(0xFF3A2418), argb(0xFF5A3620), argb(0xFFD9793A), argb(0xFF2A1A12), argb(0xFFF6E7D8), argb(0xFFF6E7D8), argb(0xFFC9A88C)),
-    "winter" to ThemePalette(false, argb(0xFFEEF4FA), argb(0xFFFFFFFF), argb(0xFFD6E6F5), argb(0xFF3D7DB0), argb(0xFFEEF4FA), argb(0xFF1B2D3F), argb(0xFF1B2D3F), argb(0xFF58718A)),
-    "telegram" to ThemePalette(false, argb(0xFFEFF3F7), argb(0xFFFFFFFF), argb(0xFFDCEBFA), argb(0xFF3390EC), argb(0xFFEFF3F7), argb(0xFF000000), argb(0xFF000000), argb(0xFF8E8E93)),
+    "desert" to mineralPalette(false, 0xFFF7F5F2, 0xFFFFFFFF, 0xFFEEE8DF, 0xFF815E46, 0xFF292722, 0xFF706B64),
+    "slate" to mineralPalette(false, 0xFFF1F3F5, 0xFFFFFFFF, 0xFFE2E8EC, 0xFF405B6B, 0xFF22292F, 0xFF66717A),
+    "forest" to mineralPalette(false, 0xFFF1F5F2, 0xFFFFFFFF, 0xFFE0ECE4, 0xFF32654F, 0xFF22332A, 0xFF61736A),
+    "amber" to mineralPalette(true, 0xFF141619, 0xFF202326, 0xFF2D2B27, 0xFFE6B87B, 0xFFF4F1E9, 0xFFB5B0A5),
+    "mist" to mineralPalette(false, 0xFFF3F6F7, 0xFFFFFFFF, 0xFFE6EFF1, 0xFF3E6E7C, 0xFF243238, 0xFF65747B),
+    "s_desert" to mineralPalette(false, 0xFFF8F3F2, 0xFFFFFFFF, 0xFFF1E2E2, 0xFF914B5D, 0xFF342A2E, 0xFF77676C),
+    "s_slate" to mineralPalette(true, 0xFF101C21, 0xFF19282D, 0xFF223B3D, 0xFF79C8BD, 0xFFE8F2F1, 0xFFA0B6BA),
+    "s_forest" to mineralPalette(false, 0xFFF1F6F4, 0xFFFFFFFF, 0xFFDDEFE7, 0xFF2C6F5D, 0xFF233832, 0xFF5D746D),
+    "s_amber" to mineralPalette(true, 0xFF20191B, 0xFF2D2426, 0xFF3D3031, 0xFFDEA381, 0xFFF6EDEA, 0xFFC0AAA4),
+    "s_mist" to mineralPalette(false, 0xFFF5F3F8, 0xFFFFFFFF, 0xFFE8E3F2, 0xFF665785, 0xFF302C3A, 0xFF746B82),
+    "spring" to mineralPalette(false, 0xFFF5F7F1, 0xFFFFFFFF, 0xFFE5EEDC, 0xFF537344, 0xFF2D3526, 0xFF687360),
+    "summer" to mineralPalette(false, 0xFFFBF7F0, 0xFFFFFFFF, 0xFFF4E8D3, 0xFF8E5B28, 0xFF382D21, 0xFF796B58),
+    "autumn" to mineralPalette(true, 0xFF211B17, 0xFF2D251F, 0xFF3E3026, 0xFFD3A077, 0xFFF6ECE2, 0xFFC1AC98),
+    "winter" to mineralPalette(false, 0xFFF1F5F8, 0xFFFFFFFF, 0xFFE0EAF1, 0xFF426580, 0xFF223342, 0xFF64798A),
+    "telegram" to mineralPalette(false, 0xFFF4F6F8, 0xFFFFFFFF, 0xFFE3EFF7, 0xFF286D98, 0xFF202D36, 0xFF647582),
 )
 private val DEFAULT_THEME = "telegram"
 internal fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEFAULT_THEME)
@@ -218,13 +214,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Theme-specific geological linework, unobtrusive behind form cards and text. */
+/** Quiet, solid background; geological artwork lives in dedicated cards. */
 @Composable
 private fun StrataBackground() {
-    Box(
-        Modifier.fillMaxSize().background(Navy)
-            .geologyPattern(motifForTheme(activeThemeKey), MineralGreen.copy(alpha = if (pal().isDark) 0.18f else 0.12f))
-    ) {}
+    Box(Modifier.fillMaxSize().background(Navy)) {}
 }
 
 private data class Section(val name: String, val detail: String)
@@ -445,12 +438,7 @@ private fun FieldixApp() {
 
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
-        Box(
-            Modifier.fillMaxSize().geologyPattern(
-                motifForTheme(selectedTheme),
-                MineralGreen.copy(alpha = if (pal().isDark) 0.18f else 0.12f)
-            )
-        ) {
+        Box(Modifier.fillMaxSize()) {
         FirstVisitTip(page)
         when (page) {
             "about" -> AboutScreen(onBack = { page = "home" }, onGuide = { page = "guide" })
@@ -686,84 +674,17 @@ private fun BackChip(onBack: () -> Unit) {
     }
 }
 
-/** Sandstone-like stippling: small dots in a staggered grid. */
-@Composable
-private fun GrainDots(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val step = 8.dp.toPx()
-        val radius = 0.8.dp.toPx()
-        var y = step / 2f
-        var row = 0
-        while (y < size.height) {
-            var x = (if (row % 2 == 0) 0f else step / 2f) + step / 2f
-            while (x < size.width) {
-                drawCircle(color, radius = radius, center = Offset(x, y))
-                x += step
-            }
-            y += step
-            row++
-        }
-    }
-}
-
-/** Zigzag fault trace, used as a divider. */
-@Composable
-private fun FaultLine(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val step = 10.dp.toPx()
-        val path = Path()
-        path.moveTo(0f, size.height / 2f)
-        var x = 0f
-        var up = true
-        while (x < size.width) {
-            x += step
-            path.lineTo(x, if (up) size.height * 0.1f else size.height * 0.9f)
-            up = !up
-        }
-        drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
-    }
-}
-
-/** Three stacked sediment layers, fading downward. Used as a geology accent. */
-@Composable
-private fun StrataBar(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val bar = size.height / 3f
-        drawRect(color, Offset(0f, 0f), Size(size.width, bar))
-        drawRect(color.copy(alpha = color.alpha * 0.6f), Offset(0f, bar), Size(size.width, bar))
-        drawRect(color.copy(alpha = color.alpha * 0.3f), Offset(0f, bar * 2f), Size(size.width, bar))
-    }
-}
-
-/** Section heading with a strata accent. Drawn on the screen background. */
-@Composable
-private fun SectionLabel(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-        StrataBar(MineralGreen, Modifier.width(6.dp).height(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, color = MenuText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(10.dp))
-        FaultLine(MineralGreen.copy(alpha = 0.35f), Modifier.weight(1f).height(10.dp))
-    }
-}
-
-/** Rounded surface that groups related settings. */
+/** Quiet grouping surface without dotted textures or decorative bands. */
 @Composable
 private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
-        shape = RoundedCornerShape(18.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f))
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            StrataBar(MineralGreen.copy(alpha = 0.5f), Modifier.fillMaxWidth().height(6.dp))
-            Box(Modifier.fillMaxWidth()) {
-                GrainDots(MineralGreen.copy(alpha = 0.10f), Modifier.fillMaxSize())
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-            }
-        }
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
@@ -775,27 +696,27 @@ private fun HomeTile(
     val accent = MineralGreen
     Card(
         modifier = modifier.clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
-        shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
+        colors = CardDefaults.cardColors(containerColor = CardSurface),
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f))
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.fillMaxWidth().heightIn(min = 105.dp).padding(14.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             if (glyph != null) {
-                GeologyGlyphBadge(glyph, accent, 52.dp)
+                GeologyGlyphBadge(glyph, accent, 40.dp)
             } else {
                 Box(
-                    Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = 0.15f)),
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
                 }
             }
-            Text(title, color = MenuText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(title, color = LightText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -815,18 +736,20 @@ private fun HomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                    .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f)))),
+                    .background(MenuCardSurface),
                 contentAlignment = Alignment.Center
-            ) { ThemeGeologyIcon(motifForTheme(activeThemeKey), Color.White, Modifier.size(34.dp)) }
+            ) { ThemeGeologyIcon(motifForTheme(activeThemeKey), MineralGreen, Modifier.size(31.dp)) }
             Spacer(Modifier.width(12.dp))
             Column {
-                Text("FIELDIX", color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("FIELDIX", color = LightText, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
             }
         }
         Card(
             onClick = onProjects,
-            colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
+            colors = CardDefaults.cardColors(containerColor = CardSurface),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
@@ -854,36 +777,34 @@ private fun HomeScreen(
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            shape = RoundedCornerShape(26.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+            colors = CardDefaults.cardColors(containerColor = CardSurface),
+            shape = RoundedCornerShape(22.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f))
         ) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f), lerp(MineralGreen, Color.Black, 0.5f))))
-                    .geologyPattern(motifForTheme(activeThemeKey), Color.White.copy(alpha = 0.20f))
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GeologyGlyph(FieldGlyph.LITHOLOGY, Color.White, Modifier.size(30.dp))
-                    Text(tr("چرخه ثبت نقطه"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(tr("برداشت صحرایی", "Field survey"), color = LightText, fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, lineHeight = 27.sp)
+                        Text(tr("ثبت و مدیریت اطلاعات زمین‌شناسی هر نقطه", "Record and manage geological data for each point."),
+                            color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                    MineralArtwork(
+                        motifForTheme(activeThemeKey), pal(),
+                        Modifier.size(104.dp).clip(RoundedCornerShape(18.dp)).background(MenuCardSurface)
+                    )
                 }
-                Text(
-                    tr("اطلاعات هر شش بخش در یک فرم و برای یک نقطه ثبت می‌شود. با یک بار ذخیره، تمام اطلاعات در یک ردیف واحد قرار می‌گیرند و فرم نقطه بعدی آماده می‌شود."),
-                    color = Color.White.copy(alpha = 0.88f), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
-                )
-                Spacer(Modifier.height(2.dp))
                 Button(
                     onClick = { onSection("WP & CS") },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0F766E))
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MineralGreen, contentColor = OnAccent)
                 ) {
-                    GeologyGlyph(FieldGlyph.WAYPOINT, Color(0xFF0F766E), Modifier.size(24.dp))
+                    GeologyGlyph(FieldGlyph.WAYPOINT, OnAccent, Modifier.size(21.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(tr("شروع برداشت نقطه جدید", "Start new point"), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(tr("شروع برداشت نقطه جدید", "Start new point"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }
         }
@@ -1376,51 +1297,30 @@ private fun MinAltCell(label: String, value: String, modifier: Modifier) {
 private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Struct.", "Fault", "SMP & DESC", "Drilling")
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, MineralGreen.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(14.dp)).background(CardSurface)
+            .border(1.dp, SecondaryText.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         labels.forEachIndexed { index, label ->
-            if (index > 0) {
-                Canvas(Modifier.width(1.dp).fillMaxHeight()) {
-                    drawLine(
-                        MineralGreen.copy(alpha = 0.6f),
-                        Offset(size.width / 2f, 0f),
-                        Offset(size.width / 2f, size.height),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
-                    )
-                }
-            }
             val number = index + 1
             val isSelected = selected == number
+            val ink = if (isSelected) MineralGreen else SecondaryText
             Column(
-                Modifier
-                    .weight(1f)
-                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp))
+                    .background(if (isSelected) MenuCardSurface else Color.Transparent)
                     .selectable(selected = isSelected, onClick = { onSelect(number) })
-                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                    .padding(vertical = 7.dp, horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
             ) {
-                GeologyGlyph(
-                    glyphForSection(number),
-                    if (isSelected) MaterialTheme.colorScheme.onPrimary else MineralGreen,
-                    Modifier.size(20.dp)
-                )
+                GeologyGlyph(glyphForSection(number), ink, Modifier.size(21.dp))
                 Text(
-                    text = label,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MenuText,
-                    fontSize = 9.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 11.sp
+                    label, color = if (isSelected) MineralGreen else LightText,
+                    fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 11.sp
                 )
-
             }
         }
     }
@@ -1432,15 +1332,15 @@ private fun FormPanel(title: String, glyph: FieldGlyph, content: @Composable Col
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
-        shape = RoundedCornerShape(14.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
+        shape = RoundedCornerShape(18.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f))
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 GeologyGlyphBadge(glyph, MineralGreen, 34.dp)
-                Text(title, color = MineralGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(title, color = LightText, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
             content()
         }
@@ -2680,7 +2580,7 @@ private fun isLeap(year: Int): Boolean =
     year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)
 
 /** Text colour for content placed on the accent colour. */
-internal val OnAccent: Color get() = if (pal().isDark) Color(0xFF102A43) else Color.White
+internal val OnAccent: Color get() = if (pal().isDark) Color(0xFF15191B) else Color.White
 
 /** Each theme has a small preview in its own palette, even before selection. */
 @Composable
@@ -2689,29 +2589,26 @@ private fun ThemeChoiceTile(
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
     val palette = THEMES.getValue(themeKey)
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier.clip(shape)
-            .background(palette.card)
-            .border(if (selected) 2.dp else 1.dp, if (selected) palette.accent else palette.secondary.copy(alpha = 0.32f), shape)
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier.clip(shape).background(palette.card)
+            .border(if (selected) 2.dp else 1.dp,
+                if (selected) MineralGreen else palette.secondary.copy(alpha = 0.25f), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            Modifier.size(34.dp, 30.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(palette.navy)
-                .border(1.dp, palette.accent.copy(alpha = 0.32f), RoundedCornerShape(7.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            ThemeGeologyIcon(motifForTheme(themeKey), palette.accent, Modifier.size(25.dp))
+        MineralArtwork(
+            motifForTheme(themeKey), palette,
+            Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(9.dp)).background(palette.menuCard)
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(palette.accent))
+            Text(title, color = palette.text, fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (selected) Text("✓", color = palette.accent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
-        Text(title, color = palette.text, fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.weight(1f))
     }
 }
 
@@ -2726,10 +2623,6 @@ private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (selected) {
-            StrataBar(accent, Modifier.width(4.dp).height(28.dp))
-            Spacer(Modifier.width(8.dp))
-        }
         Box(Modifier.size(14.dp).clip(CircleShape).background(accent))
         Spacer(Modifier.width(8.dp))
         Text(
@@ -2753,17 +2646,12 @@ private fun SettingsSection(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(CardSurface)
-            .border(1.dp, if (expanded) MineralGreen else SecondaryText.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+            .border(1.dp, SecondaryText.copy(alpha = if (expanded) 0.26f else 0.16f), RoundedCornerShape(14.dp))
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(MineralGreen.copy(alpha = if (expanded) 0.18f else 0.10f)),
-                contentAlignment = Alignment.Center
-            ) { ThemeGeologyIcon(motifForTheme(activeThemeKey), MineralGreen, Modifier.size(23.dp)) }
-            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = LightText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = SecondaryText, fontSize = 12.sp)
