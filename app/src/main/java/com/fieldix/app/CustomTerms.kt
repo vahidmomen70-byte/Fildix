@@ -29,6 +29,16 @@ internal object CustomTerms {
         prefs(context).edit().putString(key, array.toString()).apply()
     }
 
+    fun remove(context: Context, key: String, term: String) {
+        val array = JSONArray()
+        list(context, key).filterNot { it.equals(term, ignoreCase = true) }.forEach { array.put(it) }
+        prefs(context).edit().putString(key, array.toString()).apply()
+    }
+
+    /** Labels of all lists that have at least one saved term. */
+    fun allLabels(context: Context): List<String> =
+        prefs(context).all.keys.filterNot { it.startsWith("only_new_") }.filter { list(context, it).isNotEmpty() }.sorted()
+
     fun onlyNew(context: Context, key: String): Boolean = prefs(context).getBoolean("only_new_$key", false)
 
     fun setOnlyNew(context: Context, key: String, enabled: Boolean) {
