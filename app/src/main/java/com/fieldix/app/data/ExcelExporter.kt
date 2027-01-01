@@ -5,6 +5,7 @@ import com.fieldix.app.activeLanguage
 
 import android.content.Context
 import android.net.Uri
+import java.io.OutputStream
 import jxl.Workbook
 import jxl.WorkbookSettings
 import jxl.write.Label
@@ -18,6 +19,15 @@ import jxl.write.WritableWorkbook
 suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri) {
     val output = context.contentResolver.openOutputStream(destination)
         ?: throw IllegalStateException(tr("امکان ایجاد فایل خروجی وجود ندارد."))
+    try {
+        writeFieldixXls(output, dao)
+    } finally {
+        output.close()
+    }
+}
+
+/** Writes the FIELDIX workbook to [output]. The caller owns and closes the stream. */
+suspend fun writeFieldixXls(output: OutputStream, dao: FieldixDao) {
     var workbook: WritableWorkbook? = null
     try {
         val settings = WorkbookSettings().apply { setEncoding("UTF-8") }
@@ -47,7 +57,7 @@ suspend fun exportFieldixXls(context: Context, dao: FieldixDao, destination: Uri
         }
         workbook.write()
     } finally {
-        try { workbook?.close() } finally { output.close() }
+        workbook?.close()
     }
 }
 
