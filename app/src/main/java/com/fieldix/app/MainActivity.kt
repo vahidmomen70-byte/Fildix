@@ -348,6 +348,9 @@ private data class Waypoint(
 private fun FieldixApp(onSignedOut: () -> Unit) {
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf("home") }
+    var projectReminderDismissed by rememberSaveable { mutableStateOf(false) }
+    var openProjectCreation by rememberSaveable { mutableStateOf(false) }
+    val hasNamedProject = ProjectStore.all(context).any { it.id != ProjectStore.DEFAULT_ID }
     LaunchedEffect(Unit) { DailyExcelWorker.schedule(context.applicationContext) }
     var selected by rememberSaveable { mutableStateOf("") }
     val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -449,7 +452,35 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         Box(Modifier.fillMaxSize()) {
-        FirstVisitTip(page)
+        if (page == "home" && !hasNamedProject) {
+            // The startup reminder replaces the generic home tip for users without a named project.
+            if (!projectReminderDismissed) {
+                AlertDialog(
+                    onDismissRequest = { projectReminderDismissed = true },
+                    title = { Text(tr("ایجاد پروژه", "Create a project"), fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(tr(
+                            "قبل از شروع برداشت، یک پروژه جدید بسازید تا اطلاعات صحرایی و شماره نقاط جداگانه ذخیره شوند.",
+                            "Before starting a survey, create a project to keep its field data and point numbers separate."
+                        ))
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            projectReminderDismissed = true
+                            openProjectCreation = true
+                            page = "projects"
+                        }) { Text(tr("ساخت پروژه", "Create project")) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { projectReminderDismissed = true }) {
+                            Text(tr("بعداً", "Later"))
+                        }
+                    }
+                )
+            }
+        } else {
+            FirstVisitTip(page)
+        }
         when (page) {
             "about" -> AboutScreen(onBack = { page = "home" }, onGuide = { page = "guide" })
             "guide" -> GuideScreen { page = "about" }
@@ -612,7 +643,13 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
                     tr("فرم این بخش در مرحله بعد مطابق ساختار تأییدشده FIELDIX پیاده‌سازی می‌شود.")
                 ) { page = "home" }
             }
-            "projects" -> ProjectsScreen(onBack = { page = "home" })
+            "projects" -> ProjectsScreen(
+                onBack = {
+                    openProjectCreation = false
+                    page = "home"
+                },
+                startCreating = openProjectCreation
+            )
             else -> HomeScreen(
                 onSettings = { page = "settings" },
                 onSection = {
@@ -628,7 +665,10 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
                     else -> tr("فعال‌سازی لایسنس")
                 },
                 activeProject = ProjectStore.active(context).let { if (it.id == ProjectStore.DEFAULT_ID) tr("پروژه‌ی اصلی", "Main project") else it.name },
-                onProjects = { page = "projects" },
+                onProjects = {
+                    openProjectCreation = false
+                    page = "projects"
+                },
                 draftWaypoint = draftWaypoint,
                 pendingCount = pendingLithology.size + pendingMinAlt.size + pendingStructural.size + pendingFaults.size + pendingSamples.size,
                 onFinalizePoint = {
