@@ -1575,6 +1575,7 @@ private fun UnifiedPointEntryScreen(
     var message by remember { mutableStateOf("") }
     var propertyExpanded by remember { mutableStateOf(false) }
     var expandedSection by rememberSaveable { mutableIntStateOf(2) }
+    var savedCount by remember { mutableIntStateOf(0) }
     var dipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var faultDipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var oldWorks by rememberSaveable { mutableStateOf(false) }
@@ -1678,6 +1679,13 @@ private fun UnifiedPointEntryScreen(
         Spacer(Modifier.height(10.dp))
 
         val formListState = rememberLazyListState()
+        // After every saved point the form opens at the lithology section, at the top of the list.
+        LaunchedEffect(savedCount) {
+            if (savedCount > 0) {
+                expandedSection = 2
+                formListState.scrollToItem(0)
+            }
+        }
         LazyColumn(
             state = formListState,
             modifier = Modifier
@@ -1952,6 +1960,7 @@ private fun UnifiedPointEntryScreen(
                                         .putInt(activeWptKey, (wptNo.toIntOrNull() ?: 0) + 1).apply()
                                     message = tr("نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد.", "Point $wptNo was saved with all data in one row.")
                                     resetForNextPoint()
+                                    savedCount++
                                     formListState.scrollToItem(0)
                                 }
                             } catch (error: Exception) {
