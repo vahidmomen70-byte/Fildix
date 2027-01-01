@@ -190,6 +190,12 @@ interface FieldixDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertFieldPoint(record: FieldPointEntity)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertNewFieldPoint(record: FieldPointEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM field_points WHERE CAST(wptNo AS INTEGER) = :number)")
+    suspend fun hasWaypointNumber(number: Int): Boolean
+
     @Query("SELECT * FROM field_points ORDER BY CAST(wptNo AS INTEGER)")
     fun observeFieldPoints(): Flow<List<FieldPointEntity>>
 
