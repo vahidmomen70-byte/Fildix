@@ -86,6 +86,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.widget.Toast
 import com.fieldix.app.data.FieldixDatabase
+import com.fieldix.app.data.DailyExcelWorker
 import com.fieldix.app.data.FieldixDao
 import com.fieldix.app.data.WaypointEntity
 import com.fieldix.app.data.LithologyEntity
@@ -159,6 +160,7 @@ private const val FAULT_KEY = "fault_records"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DailyExcelWorker.schedule(this)
         setContent {
             val scheme = if (pal().isDark) darkColorScheme(
                 primary = MineralGreen, onPrimary = OnAccent,
