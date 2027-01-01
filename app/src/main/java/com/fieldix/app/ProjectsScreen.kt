@@ -55,7 +55,7 @@ fun ProjectsScreen(onBack: () -> Unit) {
                 },
                 colors = CardDefaults.cardColors(containerColor = if (isActive) MenuCardSurface else pal().card),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, if (isActive) MineralGreen.copy(alpha = 0.35f) else SecondaryText.copy(alpha = 0.16f)),
+                border = BorderStroke(1.dp, if (isActive) MineralGreen.copy(alpha = 0.35f) else pal().secondary.copy(alpha = 0.16f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

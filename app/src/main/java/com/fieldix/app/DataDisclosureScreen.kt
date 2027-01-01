@@ -27,7 +27,7 @@ const val DATA_DISCLOSURE_KEY = "data_disclosure_accepted"
  * as required before collecting user data. The user must accept to continue.
  */
 @Composable
-fun DataDisclosureScreen(onAccept: () -> Unit) {
+fun DataDisclosureScreen(onAccept: () -> Unit, onCancel: (() -> Unit)? = null) {
     val context = LocalContext.current
     Column(
         modifier = Modifier
@@ -44,7 +44,7 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
         )
         Text(
             tr(
-                "فیلدیکس برای کار کردن به چند داده نیاز داره. قبل از ادامه، بدونید:",
+                "فیلدیکس برای کارکرد حساب و ثبت برداشت از داده‌های زیر استفاده می‌کند:",
                 "Fieldix needs a few kinds of data to work. Before you continue, here is what it uses:"
             ),
             color = pal().text
@@ -54,11 +54,11 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
                 "• ایمیل و رمز عبور: فقط برای ساخت حساب و ورود. رمز به صورت هش ذخیره می‌شه.\n" +
                     "• شناسه‌ی دستگاه: برای محدود کردن تعداد دستگاه‌ها و دوره‌ی آزمایشی. شماره‌ی تلفن یا نام شما نیست.\n" +
                     "• موقعیت مکانی (GPS): برای ثبت نقاط برداشت. فقط روی گوشی شما ذخیره می‌شه و به سرور فرستاده نمی‌شه.\n" +
-                    "• فایل‌ها: خروجی اکسل فقط وقتی ساخته می‌شه که خودتون بخواید و جایی که انتخاب می‌کنید ذخیره می‌شه. چیزی از گوشی شما به سرور فرستاده نمی‌شه.",
+                    "• فایل‌ها: خروجی‌های اکسل به‌صورت دستی یا پشتیبان روزانه روی گوشی ذخیره می‌شوند. اطلاعات برداشت به سرور ارسال نمی‌شود.",
                 "• Email and password: only to create an account and sign in. The password is stored as a hash.\n" +
                     "• Device ID: to limit the number of devices and the trial period. It is not your name or phone number.\n" +
                     "• Location (GPS): to record survey points. It stays on your phone and is not sent to the server.\n" +
-                    "• Files: Excel exports are made only when you ask, and saved where you choose. Nothing from your phone is sent to the server."
+                    "• Files: manual Excel exports and daily local backups are saved on your device. Survey data is not sent to the server."
             ),
             color = pal().text
         )
@@ -72,6 +72,11 @@ fun DataDisclosureScreen(onAccept: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(tr("متوجه شدم، ادامه", "I understand, continue"))
+        }
+        if (onCancel != null) {
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("انصراف", "Cancel"), color = pal().secondary)
+            }
         }
     }
 }
