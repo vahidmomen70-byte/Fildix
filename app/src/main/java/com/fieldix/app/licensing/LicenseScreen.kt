@@ -3,9 +3,19 @@ package com.fieldix.app.licensing
 import com.fieldix.app.tr
 import com.fieldix.app.activeLanguage
 import com.fieldix.app.pal
-import com.fieldix.app.OnAccent
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +54,7 @@ private val LicenseSurfaceSoft: Color get() = pal().menuCard
 private val LicenseGreen: Color get() = pal().accent
 private val LicenseText: Color get() = pal().text
 private val LicenseMuted: Color get() = pal().secondary
-private val LicenseWarn = Color(0xFFF5C26B)
+private val LicenseWarn: Color get() = if (pal().isDark) Color(0xFFF5C26B) else Color(0xFF895B15)
 
 @Composable
 fun LicenseScreen(
@@ -86,123 +96,129 @@ fun LicenseScreen(
     // A device that already holds a valid license does not accept another code.
     val locked = status.isValid
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(LicenseNavy)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(tr("لایسنس FIELDIX"), color = LicenseGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    val savedEmail = LicenseManager.savedEmail(context)
+    val dateFormat = java.text.DateFormat.getDateInstance(
+        java.text.DateFormat.DEFAULT,
+        if (activeLanguage == "en") java.util.Locale.ENGLISH else java.util.Locale.getDefault()
+    )
+    val statusColor = if (status.isValid) LicenseGreen else LicenseWarn
 
-        // Status card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-            shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxSize().background(LicenseNavy).imePadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("لایسنس و حساب"), color = LicenseText, fontSize = 23.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, LicenseMuted.copy(alpha = 0.28f))) {
+                Text(tr("بازگشت"), color = LicenseText)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LicenseCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr("وضعیت اشتراک", "Subscription status"), color = LicenseMuted, fontSize = 12.sp)
+                        Text(
+                            when {
+                                status.isValid -> tr("فعال")
+                                status.isTrial -> tr("دوره آزمایشی")
+                                else -> tr("نیازمند فعال‌سازی")
+                            },
+                            color = statusColor, fontWeight = FontWeight.Bold, fontSize = 23.sp
+                        )
+                    }
+                    Surface(color = statusColor.copy(alpha = 0.11f), shape = RoundedCornerShape(16.dp)) {
+                        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (status.isValid) Icons.Filled.VerifiedUser else Icons.Filled.Key,
+                                contentDescription = null, tint = statusColor, modifier = Modifier.size(27.dp)
+                            )
+                        }
+                    }
+                }
+                Text(status.message, color = LicenseMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                if (status.isTrial || status.isValid) {
+                    HorizontalDivider(color = LicenseMuted.copy(alpha = 0.16f))
+                    val expiresAt = if (status.isTrial) status.trialEndsAt else status.expiresAt
+                    if (expiresAt != 0L) {
+                        val daysLeft = ((expiresAt - System.currentTimeMillis()) / (24L * 60L * 60L * 1000L)).coerceAtLeast(0L) +
+                            (if (status.isTrial) 1L else 0L)
+                        Surface(color = LicenseSurfaceSoft, shape = RoundedCornerShape(12.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(daysLeft.toString(), color = statusColor, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                                Text(tr("روزهای باقی‌مانده", "Days remaining"), color = LicenseText,
+                                    fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    if (status.isTrial) {
+                        LicenseRow(tr("پایان دوره آزمایشی"), dateFormat.format(java.util.Date(status.trialEndsAt)))
+                    } else {
+                        LicenseRow(tr("نوع اشتراک", "Subscription plan"), status.edition)
+                        LicenseRow(tr("اعتبار"), if (expiresAt == 0L) tr("دائمی") else dateFormat.format(java.util.Date(expiresAt)))
+                        LicenseRow(tr("شناسه لایسنس"), status.licenseId)
+                    }
+                }
                 if (!status.isValid) {
-                    Text(
-                        tr("برای استفاده از برنامه و خرید اشتراک، به بات تلگرام @FildixSupportbot پیام بدهید.", "To use the app and buy a subscription, message the Telegram bot @FildixSupportbot."),
-                        color = LicenseWarn,
-                        fontSize = 13.sp
-                    )
-                }
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Icon(
-                        if (status.isValid) Icons.Filled.VerifiedUser else Icons.Filled.Key,
-                        contentDescription = null,
-                        tint = if (status.isValid) LicenseGreen else LicenseWarn
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        when {
-                            status.isValid -> tr("فعال")
-                            status.isTrial -> tr("دوره آزمایشی")
-                            else -> tr("نیازمند فعال‌سازی")
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$ADMIN_TELEGRAM"))
+                            runCatching { context.startActivity(intent) }
                         },
-                        color = if (status.isValid) LicenseGreen else LicenseWarn,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                }
-                Text(status.message, color = LicenseText, fontSize = 13.sp)
-                if (status.isTrial) {
-                    LicenseRow(tr("پایان دوره آزمایشی"), java.text.DateFormat.getDateInstance(java.text.DateFormat.DEFAULT, if (activeLanguage == "en") java.util.Locale.ENGLISH else java.util.Locale.getDefault()).format(java.util.Date(status.trialEndsAt)))
-                }
-                if (status.isValid) {
-                    LicenseRow(tr("شناسه لایسنس"), status.licenseId)
-                    LicenseRow(tr("نوع اشتراک", "Subscription plan"), status.edition)
-                    if (status.expiresAt != 0L) {
-                        val daysLeft = ((status.expiresAt - System.currentTimeMillis()) / (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
-                        LicenseRow(tr("روزهای باقی‌مانده", "Days remaining"), daysLeft.toString())
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(tr("خرید یا تمدید اشتراک از طریق تلگرام", "Buy or renew on Telegram"),
+                            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                     }
-                    LicenseRow(
-                        tr("اعتبار"),
-                        if (status.expiresAt == 0L) tr("دائمی")
-                        else java.text.DateFormat.getDateInstance(java.text.DateFormat.DEFAULT, if (activeLanguage == "en") java.util.Locale.ENGLISH else java.util.Locale.getDefault()).format(java.util.Date(status.expiresAt))
-                    )
+                } else {
+                    Text(tr("این دستگاه قبلاً فعال شده است. کد جدیدی لازم نیست."),
+                        color = LicenseMuted, fontSize = 12.sp)
                 }
             }
-        }
 
-        // Device card with copy
-        Card(
-            colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("شناسه این دستگاه"), color = LicenseText, fontWeight = FontWeight.SemiBold)
-                Text(tr("این شناسه را برای صدور کد به مالک نرم‌افزار بدهید."), color = LicenseMuted, fontSize = 12.sp)
-                Surface(
-                    color = LicenseSurfaceSoft,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        SelectionContainer(Modifier.weight(1f)) {
-                            Text(deviceId.ifBlank { "..." }, color = LicenseGreen, fontSize = 12.sp)
-                        }
-                        IconButton(onClick = { clipboard.setText(AnnotatedString(deviceId)) }, enabled = deviceId.isNotBlank()) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = tr("کپی"), tint = LicenseGreen)
-                        }
+        // Copyable device identifier.
+        LicenseCard {
+            Text(tr("شناسه این دستگاه"), color = LicenseText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("این شناسه را برای صدور کد به مالک نرم‌افزار بدهید."), color = LicenseMuted, fontSize = 12.sp)
+            Surface(color = LicenseSurfaceSoft, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    SelectionContainer(Modifier.weight(1f)) {
+                        Text(deviceId.ifBlank { "..." }, color = LicenseText, fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace, lineHeight = 18.sp)
+                    }
+                    IconButton(onClick = { clipboard.setText(AnnotatedString(deviceId)) }, enabled = deviceId.isNotBlank()) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = tr("کپی"), tint = LicenseGreen)
                     }
                 }
             }
         }
 
-        if (locked) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(
-                    tr("این دستگاه قبلاً فعال شده است. کد جدیدی لازم نیست."),
-                    color = LicenseMuted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth().padding(18.dp)
-                )
-            }
-        } else {
+        if (!locked) {
             val fieldColors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = LicenseText, unfocusedTextColor = LicenseText,
                 focusedBorderColor = LicenseGreen, unfocusedBorderColor = LicenseMuted.copy(alpha = 0.4f),
                 focusedLabelColor = LicenseGreen, unfocusedLabelColor = LicenseMuted
             )
-            Card(
-                colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LicenseCard {
                     if (mode != 2) {
-                        TabRow(
-                            selectedTabIndex = mode,
-                            containerColor = LicenseSurface,
-                            contentColor = LicenseGreen
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(LicenseSurfaceSoft).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Tab(selected = mode == 0, onClick = { mode = 0; loginFeedback = "" }, text = { Text(tr("ورود", "Sign in")) })
-                            Tab(selected = mode == 1, onClick = { mode = 1; loginFeedback = "" }, text = { Text(tr("ساخت حساب", "Create account")) })
+                            LicenseModeTab(tr("ورود", "Sign in"), mode == 0, Modifier.weight(1f)) { mode = 0; loginFeedback = "" }
+                            LicenseModeTab(tr("ساخت حساب", "Create account"), mode == 1, Modifier.weight(1f)) { mode = 1; loginFeedback = "" }
                         }
                     } else {
                         Text(tr("بازیابی رمز عبور", "Reset password"), color = LicenseText, fontWeight = FontWeight.Bold)
@@ -262,7 +278,7 @@ fun LicenseScreen(
                                 }
                             },
                             enabled = email.isNotBlank() && !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) { Text(tr("درخواست کد بازیابی", "Request reset code"), fontWeight = FontWeight.Bold) }
                         Text(
@@ -309,7 +325,7 @@ fun LicenseScreen(
                                 }
                             },
                             enabled = email.isNotBlank() && resetCode.isNotBlank() && newPassword.length >= 8 && !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) { Text(tr("تغییر رمز", "Change password"), fontWeight = FontWeight.Bold) }
                         TextButton(onClick = { mode = 0; resetFeedback = "" }) {
@@ -360,7 +376,7 @@ fun LicenseScreen(
                                 }
                             },
                             enabled = email.isNotBlank() && (if (mode == 0) password.isNotBlank() else if (awaitingCode) verifyCode.length == 6 else password.length >= 8 && firstName.isNotBlank() && lastName.isNotBlank()) && !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
@@ -375,13 +391,11 @@ fun LicenseScreen(
                         }
                         if (loginFeedback.isNotBlank()) Text(loginFeedback, color = LicenseMuted, fontSize = 13.sp)
                     }
-                }
             }
-            Card(
-                colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LicenseCard {
+                    Text(tr("فعال‌سازی با کد", "Activate with a code"), color = LicenseText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(tr("فعال‌سازی بدون اینترنت انجام می‌شود. هر کد فقط برای شناسه همین دستگاه معتبر است."),
+                        color = LicenseMuted, fontSize = 12.sp)
                     OutlinedTextField(
                         value = code,
                         onValueChange = { code = it; feedback = "" },
@@ -407,80 +421,66 @@ fun LicenseScreen(
                             }
                         },
                         enabled = code.isNotBlank() && !busy,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text(tr("فعال‌سازی"), fontWeight = FontWeight.Bold) }
-                    if (feedback.isNotBlank()) Text(feedback, color = LicenseGreen, fontSize = 13.sp)
-                }
+                    if (feedback.isNotBlank()) Text(feedback, color = LicenseText, fontSize = 13.sp)
             }
         }
 
-        Text(
-            tr("فعال‌سازی بدون اینترنت انجام می‌شود. هر کد فقط برای شناسه همین دستگاه معتبر است."),
-            color = LicenseMuted,
-            fontSize = 12.sp
-        )
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = LicenseSurface),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(tr("تماس با پشتیبانی", "Contact support"), color = LicenseText, fontWeight = FontWeight.Bold)
-                SelectionContainer { Text(ADMIN_EMAIL, color = LicenseGreen) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$ADMIN_EMAIL"))
-                            runCatching { context.startActivity(intent) }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("ارسال ایمیل", "Send email")) }
-                    OutlinedButton(
-                        onClick = { clipboard.setText(AnnotatedString(ADMIN_EMAIL)) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("کپی", "Copy"), color = LicenseText) }
-                }
-                SelectionContainer { Text(ADMIN_PHONE, color = LicenseGreen) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ADMIN_PHONE"))
-                            runCatching { context.startActivity(intent) }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("تماس", "Call")) }
-                    OutlinedButton(
-                        onClick = { clipboard.setText(AnnotatedString(ADMIN_PHONE)) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("کپی", "Copy"), color = LicenseText) }
-                }
-                SelectionContainer { Text("@$ADMIN_TELEGRAM", color = LicenseGreen) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$ADMIN_TELEGRAM"))
-                            runCatching { context.startActivity(intent) }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("تلگرام", "Telegram")) }
-                    OutlinedButton(
-                        onClick = { clipboard.setText(AnnotatedString("@$ADMIN_TELEGRAM")) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(tr("کپی", "Copy"), color = LicenseText) }
-                }
-            }
+        LicenseCard {
+            Text(tr("تماس با پشتیبانی", "Contact support"), color = LicenseText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            LicenseContact(
+                label = tr("ایمیل"), value = ADMIN_EMAIL,
+                actionIcon = Icons.Filled.Email, actionLabel = tr("ارسال ایمیل", "Send email"),
+                onAction = {
+                    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$ADMIN_EMAIL"))
+                    runCatching { context.startActivity(intent) }
+                },
+                onCopy = { clipboard.setText(AnnotatedString(ADMIN_EMAIL)) }
+            )
+            HorizontalDivider(color = LicenseMuted.copy(alpha = 0.16f))
+            LicenseContact(
+                label = tr("تلفن", "Phone"), value = ADMIN_PHONE,
+                actionIcon = Icons.Filled.Call, actionLabel = tr("تماس", "Call"),
+                onAction = {
+                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ADMIN_PHONE"))
+                    runCatching { context.startActivity(intent) }
+                },
+                onCopy = { clipboard.setText(AnnotatedString(ADMIN_PHONE)) }
+            )
+            HorizontalDivider(color = LicenseMuted.copy(alpha = 0.16f))
+            LicenseContact(
+                label = tr("تلگرام", "Telegram"), value = "@$ADMIN_TELEGRAM",
+                actionIcon = Icons.Filled.Send, actionLabel = tr("باز کردن تلگرام", "Open Telegram"),
+                onAction = {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/$ADMIN_TELEGRAM"))
+                    runCatching { context.startActivity(intent) }
+                },
+                onCopy = { clipboard.setText(AnnotatedString("@$ADMIN_TELEGRAM")) }
+            )
         }
-        if (LicenseManager.savedEmail(context).isNotBlank()) {
-            TextButton(onClick = onLogout) {
-                Text(tr("خروج از حساب", "Sign out"), color = LicenseMuted)
-            }
-            TextButton(onClick = {
-                deletePassword = ""
-                deleteError = ""
-                showDelete = true
-            }) {
-                Text(tr("حذف حساب", "Delete account"), color = LicenseMuted)
+
+        if (savedEmail.isNotBlank()) {
+            LicenseCard {
+                Text(tr("مدیریت حساب", "Manage account"), color = LicenseText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                SelectionContainer {
+                    Text(savedEmail, color = LicenseMuted, fontSize = 13.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onLogout, modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)) {
+                        Text(tr("خروج از حساب", "Sign out"), color = LicenseText, textAlign = TextAlign.Center)
+                    }
+                    TextButton(onClick = {
+                        deletePassword = ""
+                        deleteError = ""
+                        showDelete = true
+                    }, modifier = Modifier.weight(1f)) {
+                        Text(tr("حذف حساب", "Delete account"),
+                            color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
         if (showDelete) {
@@ -502,7 +502,7 @@ fun LicenseScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (deleteError.isNotBlank()) {
-                            Text(deleteError, color = Color(0xFFD32F2F))
+                            Text(deleteError, color = MaterialTheme.colorScheme.error)
                         }
                     }
                 },
@@ -524,23 +524,74 @@ fun LicenseScreen(
                                 }
                             }
                         }
-                    ) { Text(tr("حذف حساب", "Delete account"), color = Color(0xFFD32F2F)) }
+                    ) { Text(tr("حذف حساب", "Delete account"), color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDelete = false }) { Text(tr("انصراف", "Cancel")) }
                 }
             )
         }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-            Text(tr("بازگشت"), color = LicenseText)
+        }
+    }
+}
+
+/** Consistent neutral cards for the license dashboard, using the selected app theme. */
+@Composable
+private fun LicenseCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = LicenseSurface),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, LicenseMuted.copy(alpha = 0.16f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+private fun LicenseModeTab(title: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
+            .background(if (selected) LicenseSurface else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(title, color = if (selected) LicenseGreen else LicenseMuted,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 14.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun LicenseContact(
+    label: String, value: String, actionIcon: ImageVector, actionLabel: String,
+    onAction: () -> Unit, onCopy: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = LicenseMuted, fontSize = 12.sp)
+            SelectionContainer {
+                Text(value, color = LicenseText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        IconButton(onClick = onCopy) {
+            Icon(Icons.Filled.ContentCopy, contentDescription = tr("کپی"), tint = LicenseMuted)
+        }
+        IconButton(onClick = onAction) {
+            Icon(actionIcon, contentDescription = actionLabel, tint = LicenseGreen)
         }
     }
 }
 
 @Composable
 private fun LicenseRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, color = LicenseMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(value, color = LicenseText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = LicenseText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
