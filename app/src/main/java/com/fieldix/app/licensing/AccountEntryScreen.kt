@@ -40,6 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.fieldix.app.DataDisclosureScreen
 import com.fieldix.app.R
 import com.fieldix.app.tr
+import com.fieldix.app.activeLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,6 +58,7 @@ private val EntryInput = Color(0x1AFFFFFF)
 internal fun AccountEntryScreen(
     disclosureAccepted: Boolean,
     onAcceptDisclosure: () -> Unit,
+    onLanguageChange: (String) -> Unit,
     onSignedIn: () -> Unit
 ) {
     val context = LocalContext.current
@@ -157,7 +159,16 @@ internal fun AccountEntryScreen(
             Text("FIELDIX", color = EntryInk, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی", "Geological field data collection"),
                 color = EntryMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(24.dp))
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    onLanguageChange(if (activeLanguage == "en") "fa" else "en")
+                    feedback = ""
+                }
+            ) {
+                Text(if (activeLanguage == "en") "Persian" else "English", color = EntryAccent)
+            }
+            Spacer(Modifier.height(12.dp))
 
             Surface(
                 modifier = Modifier.widthIn(max = 430.dp).fillMaxWidth(),

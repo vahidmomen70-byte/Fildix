@@ -92,7 +92,7 @@ nQIDAQAB
                 return tr("برای فعال‌سازی اولیه به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
             }
             if (!reply.optBoolean("ok", false)) {
-                return reply.optString("message", tr("فعال‌سازی توسط سرور رد شد."))
+                return reply.localizedMessage(tr("فعال‌سازی توسط سرور رد شد."))
             }
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -108,7 +108,7 @@ nQIDAQAB
             return tr("برای ورود به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.")
         }
         if (!reply.optBoolean("ok", false)) {
-            return reply.optString("message", tr("ورود انجام نشد."))
+            return reply.localizedMessage(tr("ورود انجام نشد."))
         }
         val code = reply.optString("code", "")
         if (verify(context, code) == null) {
@@ -139,9 +139,9 @@ nQIDAQAB
             return RegisterReply(false, tr("برای ساخت حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید."))
         }
         return if (reply.optBoolean("ok", false)) {
-            RegisterReply(reply.optBoolean("needsCode", false), reply.optString("message", ""))
+            RegisterReply(reply.optBoolean("needsCode", false), reply.localizedMessage(""))
         } else {
-            RegisterReply(false, reply.optString("message", tr("ثبت حساب انجام نشد.")))
+            RegisterReply(false, reply.localizedMessage(tr("ثبت حساب انجام نشد.")))
         }
     }
 
@@ -152,7 +152,7 @@ nQIDAQAB
         } catch (_: Exception) {
             return tr("برای تأیید ایمیل به اینترنت نیاز است.")
         }
-        return if (reply.optBoolean("ok", false)) null else reply.optString("message", tr("تأیید انجام نشد."))
+        return if (reply.optBoolean("ok", false)) null else reply.localizedMessage(tr("تأیید انجام نشد."))
     }
 
     /** The email of the last signed-in account, used to pre-fill the sign-in form. */
@@ -212,7 +212,7 @@ nQIDAQAB
             return false to tr("برای حذف حساب به اینترنت نیاز است. اتصال را بررسی کنید و دوباره تلاش کنید.", "An internet connection is needed to delete the account.")
         }
         if (!reply.optBoolean("ok", false)) {
-            return false to reply.optString("message", tr("حذف حساب انجام نشد.", "The account could not be deleted."))
+            return false to reply.localizedMessage(tr("حذف حساب انجام نشد.", "The account could not be deleted."))
         }
         prefs.edit().remove(LICENSE_KEY).remove(SESSION_TOKEN_KEY).remove(ACCOUNT_EMAIL_KEY).apply()
         return true to tr("حساب شما حذف شد.", "Your account was deleted.")
@@ -243,7 +243,10 @@ nQIDAQAB
         } catch (_: Exception) {
             return false to tr("برای این کار به اینترنت نیاز است. اتصال را بررسی کنید.", "An internet connection is needed. Check your connection.")
         }
-        return reply.optBoolean("ok", false) to reply.optString("message", tr("درخواست انجام نشد.", "The request failed."))
+        return reply.optBoolean("ok", false) to reply.localizedMessage(
+            if (reply.optBoolean("ok", false)) tr("اگر این ایمیل در سیستم ثبت شده باشد، کد بازیابی برای آن ارسال می‌شود.")
+            else tr("درخواست انجام نشد.", "The request failed.")
+        )
     }
 
     /** Sets a new password with the code from the admin. Returns (ok, message to show). */
@@ -256,7 +259,19 @@ nQIDAQAB
         } catch (_: Exception) {
             return false to tr("برای این کار به اینترنت نیاز است. اتصال را بررسی کنید.", "An internet connection is needed. Check your connection.")
         }
-        return reply.optBoolean("ok", false) to reply.optString("message", tr("تغییر رمز انجام نشد.", "Password change failed."))
+        return reply.optBoolean("ok", false) to reply.localizedMessage(
+            if (reply.optBoolean("ok", false)) tr("رمز با موفقیت تغییر کرد. حالا وارد شوید.")
+            else tr("تغییر رمز انجام نشد.", "Password change failed.")
+        )
+    }
+
+    /** The licensing server may return Persian. Translate known replies on-device. */
+    private fun JSONObject.localizedMessage(fallback: String): String {
+        val raw = optString("message", "").trim()
+        if (raw.isBlank()) return fallback
+        if (activeLanguage != "en") return raw
+        val translated = tr(raw)
+        return if (translated.any { it in '\u0600'..'\u06FF' }) fallback else translated
     }
 
     private fun postJson(url: String, body: JSONObject): JSONObject {
