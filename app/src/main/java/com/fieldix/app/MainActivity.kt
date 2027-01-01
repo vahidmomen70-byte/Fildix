@@ -2020,12 +2020,19 @@ private fun ReferenceDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var manualEntry by rememberSaveable(label) { mutableStateOf(false) }
+    val context = LocalContext.current
+    var customVersion by remember(label) { mutableIntStateOf(0) }
+    var onlyNew by remember(label) { mutableStateOf(CustomTerms.onlyNew(context, label)) }
+    val customTerms = remember(label, customVersion) { CustomTerms.list(context, label) }
 
     // Two leading spaces switch this field from reference search to unrestricted manual entry.
     val query = value.trim()
-    val suggestions = remember(options, query) {
-        if (query.isBlank()) options.take(40)
-        else options.filter {
+    val source = remember(options, customTerms, onlyNew) {
+        if (onlyNew) customTerms.map { ReferenceOption(it, it) } else options
+    }
+    val suggestions = remember(source, query) {
+        if (query.isBlank()) source.take(40)
+        else source.filter {
             it.name.contains(query, ignoreCase = true) ||
                 it.abbreviation.contains(query, ignoreCase = true)
         }.sortedBy {
@@ -2075,12 +2082,34 @@ private fun ReferenceDropdown(
                 onDismissRequest = { expanded = false }
             ) {
                 DropdownMenuItem(
+                    text = { Text(tr("فقط اصطلاحات جدید", "Only new terms")) },
+                    leadingIcon = { Checkbox(checked = onlyNew, onCheckedChange = null) },
+                    onClick = {
+                        onlyNew = !onlyNew
+                        CustomTerms.setOnlyNew(context, label, onlyNew)
+                    }
+                )
+                DropdownMenuItem(
                     text = { Text(tr("بدون مقدار")) },
                     onClick = { onValueChange(""); expanded = false }
                 )
+                val typed = query
+                val alreadyKnown = options.any { it.abbreviation.equals(typed, ignoreCase = true) || it.name.equals(typed, ignoreCase = true) } ||
+                    customTerms.any { it.equals(typed, ignoreCase = true) }
+                if (typed.isNotBlank() && !alreadyKnown) {
+                    DropdownMenuItem(
+                        text = { Text(tr("ذخیره «$typed» به اصطلاحات", "Save \"$typed\" as a term")) },
+                        onClick = {
+                            CustomTerms.add(context, label, typed)
+                            customVersion++
+                            onValueChange(typed)
+                            expanded = false
+                        }
+                    )
+                }
                 suggestions.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text("${option.abbreviation} — ${option.name}") },
+                        text = { Text(if (option.name == option.abbreviation) option.name else "${option.abbreviation} — ${option.name}") },
                         onClick = { onValueChange(option.abbreviation); expanded = false }
                     )
                 }
