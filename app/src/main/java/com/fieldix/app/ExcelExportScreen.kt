@@ -31,6 +31,8 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
     var isError by remember { mutableStateOf(false) }
     var pointCount by remember { mutableStateOf<Int?>(null) }
     val fileName = remember { "FIELDIX_" + todayJalali().replace('/', '-') + ".xls" }
+    var askName by remember { mutableStateOf(false) }
+    var customName by remember { mutableStateOf(fileName.removeSuffix(".xls")) }
 
     LaunchedEffect(Unit) { pointCount = dao.getAllFieldPoints().size }
 
@@ -53,6 +55,31 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (askName) {
+        AlertDialog(
+            onDismissRequest = { askName = false },
+            title = { Text(tr("نام فایل اکسل", "Excel file name")) },
+            text = {
+                OutlinedTextField(
+                    value = customName,
+                    onValueChange = { customName = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askName = false
+                    val base = customName.trim().ifEmpty { fileName.removeSuffix(".xls") }
+                    createDocument.launch("$base.xls")
+                }) { Text(tr("ذخیره", "Save")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askName = false }) { Text(tr("انصراف", "Cancel")) }
+            }
+        )
     }
 
     val colors = MaterialTheme.colorScheme
@@ -101,7 +128,7 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
         }
 
         Button(
-            onClick = { createDocument.launch(fileName) },
+            onClick = { askName = true },
             enabled = !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp)
