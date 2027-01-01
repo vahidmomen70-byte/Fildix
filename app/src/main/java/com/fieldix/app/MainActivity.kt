@@ -3021,6 +3021,17 @@ private fun CustomTermsManager() {
     labels.forEach { label ->
         GroupCard {
             Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
+            var onlyNew by remember(label) { mutableStateOf(CustomTerms.onlyNew(context, label)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = onlyNew,
+                    onCheckedChange = {
+                        onlyNew = it
+                        CustomTerms.setOnlyNew(context, label, it)
+                    }
+                )
+                Text(tr("فقط اصطلاحات جدید", "Only new terms"), color = LightText)
+            }
             CustomTerms.list(context, label).forEach { term ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(term, color = LightText, modifier = Modifier.weight(1f))
