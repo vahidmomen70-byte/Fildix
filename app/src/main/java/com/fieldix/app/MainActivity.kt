@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.items
@@ -1676,7 +1677,9 @@ private fun UnifiedPointEntryScreen(
         FormTabBar(selected = expandedSection - 1, onSelect = { expandedSection = it + 1 })
         Spacer(Modifier.height(10.dp))
 
+        val formListState = rememberLazyListState()
         LazyColumn(
+            state = formListState,
             modifier = Modifier
                 .weight(1f)
                 .pointerInput(Unit) {
@@ -1949,6 +1952,7 @@ private fun UnifiedPointEntryScreen(
                                         .putInt(activeWptKey, (wptNo.toIntOrNull() ?: 0) + 1).apply()
                                     message = tr("نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد.", "Point $wptNo was saved with all data in one row.")
                                     resetForNextPoint()
+                                    formListState.scrollToItem(0)
                                 }
                             } catch (error: Exception) {
                                 message = tr("ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}", "Save failed: ${error.localizedMessage ?: "Unknown error"}")
