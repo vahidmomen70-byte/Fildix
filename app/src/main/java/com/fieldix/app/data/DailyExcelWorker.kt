@@ -23,7 +23,9 @@ class DailyExcelWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     override suspend fun doWork(): Result {
         return try {
-            val fileName = "FIELDIX_" + todayJalali().replace('/', '-') + ".xls"
+            val projectLabel = ProjectStore.active(applicationContext).let { if (it.id == ProjectStore.DEFAULT_ID) "اصلی" else it.name }
+            val safeLabel = projectLabel.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            val fileName = "FIELDIX_" + safeLabel + "_" + todayJalali().replace('/', '-') + ".xls"
             val dao = FieldixDatabase.getInstance(applicationContext).fieldixDao()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 saveWithMediaStore(fileName, dao)

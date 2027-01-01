@@ -86,6 +86,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.widget.Toast
 import com.fieldix.app.data.FieldixDatabase
+import com.fieldix.app.data.ProjectStore
 import com.fieldix.app.data.DailyExcelWorker
 import com.fieldix.app.data.FieldixDao
 import com.fieldix.app.data.WaypointEntity
@@ -408,7 +409,7 @@ private fun FieldixApp() {
     }
 
     LaunchedEffect(database) {
-        migrateLegacyFieldData(context, database)
+        if (ProjectStore.activeId(context) == ProjectStore.DEFAULT_ID) migrateLegacyFieldData(context, database)
     }
 
     val fieldPointRows by dao.observeFieldPoints().collectAsState(initial = emptyList())
@@ -605,6 +606,7 @@ private fun FieldixApp() {
                     tr("فرم این بخش در مرحله بعد مطابق ساختار تأییدشده FIELDIX پیاده‌سازی می‌شود.")
                 ) { page = "home" }
             }
+            "projects" -> ProjectsScreen(onBack = { page = "home" })
             else -> HomeScreen(
                 onSettings = { page = "settings" },
                 onSection = {
@@ -619,6 +621,8 @@ private fun FieldixApp() {
                     licenseStatus.isTrial -> tr("دوره آزمایشی فعال")
                     else -> tr("فعال‌سازی لایسنس")
                 },
+                activeProject = ProjectStore.active(context).let { if (it.id == ProjectStore.DEFAULT_ID) tr("پروژه‌ی اصلی", "Main project") else it.name },
+                onProjects = { page = "projects" },
                 draftWaypoint = draftWaypoint,
                 pendingCount = pendingLithology.size + pendingMinAlt.size + pendingStructural.size + pendingFaults.size + pendingSamples.size,
                 onFinalizePoint = {
@@ -822,7 +826,8 @@ private fun HomeScreen(
     onSettings: () -> Unit,
     onSection: (String) -> Unit, onRecorded: () -> Unit, onExport: () -> Unit,
     onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String,
-    draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit
+    draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit,
+    activeProject: String = "", onProjects: () -> Unit = {}
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -838,6 +843,16 @@ private fun HomeScreen(
             Column {
                 Text("FIELDIX", color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
+            }
+        }
+        Card(
+            onClick = onProjects,
+            colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("پروژه فعال", "Active project"), color = SubtleText, fontSize = 12.sp)
+                Text(activeProject, color = LightText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (draftWaypoint != null) {
