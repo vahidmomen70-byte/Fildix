@@ -93,6 +93,7 @@ import com.fieldix.app.data.FieldPointEntity
 import com.fieldix.app.data.migrateLegacyFieldData
 import com.fieldix.app.licensing.LicenseManager
 import com.fieldix.app.licensing.LicenseScreen
+import com.fieldix.app.licensing.AccountEntryScreen
 
 private var activeThemeKey by mutableStateOf("desert")
 
@@ -161,10 +162,10 @@ private const val FAULT_KEY = "fault_records"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DailyExcelWorker.schedule(this)
         activeWptKey = ProjectStore.nextKey(ProjectStore.activeId(this))
-        activeThemeKey = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME
+        val appPrefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        activeThemeKey = appPrefs.getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME
+        activeLanguage = appPrefs.getString(PREF_LANGUAGE, "fa") ?: "fa"
         setContent {
             val scheme = if (pal().isDark) darkColorScheme(
                 primary = MineralGreen, onPrimary = OnAccent,
@@ -193,19 +194,27 @@ class MainActivity : ComponentActivity() {
                     val prefs = remember { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
                     var disclosureAccepted by remember { mutableStateOf(prefs.getBoolean(DATA_DISCLOSURE_KEY, false)) }
                     var onboardingDone by remember { mutableStateOf(prefs.getBoolean(ONBOARDING_KEY, false)) }
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        if (disclosureAccepted && onboardingDone) {
-                            FieldixApp()
-                        } else if (disclosureAccepted) {
-                            OnboardingScreen(onDone = {
-                                prefs.edit().putBoolean(ONBOARDING_KEY, true).apply()
-                                onboardingDone = true
-                            })
-                        } else {
-                            DataDisclosureScreen(onAccept = {
-                                prefs.edit().putBoolean(DATA_DISCLOSURE_KEY, true).apply()
-                                disclosureAccepted = true
-                            })
+                    var signedIn by remember { mutableStateOf(LicenseManager.isSignedIn(this@MainActivity)) }
+                    val acceptDisclosure: () -> Unit = {
+                        prefs.edit().putBoolean(DATA_DISCLOSURE_KEY, true).apply()
+                        disclosureAccepted = true
+                    }
+                    if (!signedIn) {
+                        AccountEntryScreen(
+                            disclosureAccepted = disclosureAccepted,
+                            onAcceptDisclosure = acceptDisclosure,
+                            onSignedIn = { signedIn = true }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                            when {
+                                !disclosureAccepted -> DataDisclosureScreen(onAccept = acceptDisclosure)
+                                !onboardingDone -> OnboardingScreen(onDone = {
+                                    prefs.edit().putBoolean(ONBOARDING_KEY, true).apply()
+                                    onboardingDone = true
+                                })
+                                else -> FieldixApp(onSignedOut = { signedIn = false })
+                            }
                         }
                     }
                 }
@@ -336,9 +345,10 @@ private data class Waypoint(
 }
 
 @Composable
-private fun FieldixApp() {
+private fun FieldixApp(onSignedOut: () -> Unit) {
     val context = LocalContext.current
-    var page by rememberSaveable { mutableStateOf(if (LicenseManager.isSignedIn(context)) "home" else "login") }
+    var page by rememberSaveable { mutableStateOf("home") }
+    LaunchedEffect(Unit) { DailyExcelWorker.schedule(context.applicationContext) }
     var selected by rememberSaveable { mutableStateOf("") }
     val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var selectedTheme by rememberSaveable { mutableStateOf(settingsPrefs.getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME) }
@@ -486,7 +496,7 @@ private fun FieldixApp() {
                 dao = dao,
                 onBack = { page = "home" }
             )
-            "license", "login" -> LicenseScreen(
+            "license" -> LicenseScreen(
                 status = licenseStatus,
                 onLogin = { email, password ->
                     val result = LicenseManager.login(context, email, password)
@@ -501,7 +511,8 @@ private fun FieldixApp() {
                 onLogout = {
                     LicenseManager.logout(context)
                     licenseStatus = LicenseManager.getStatus(context)
-                    page = "login"
+                    page = "home"
+                    onSignedOut()
                 },
                 onDeleteAccount = { password -> LicenseManager.deleteAccount(context, password) },
                 onActivate = { code ->
