@@ -22,14 +22,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ProjectsScreen(onBack: () -> Unit) {
+fun ProjectsScreen(onBack: () -> Unit, startCreating: Boolean = false) {
     val context = LocalContext.current
     var projects by remember { mutableStateOf(ProjectStore.all(context)) }
     val activeId = ProjectStore.activeId(context)
     val scope = rememberCoroutineScope()
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     val deleteProject = projects.firstOrNull { it.id == deleteId && it.id != ProjectStore.DEFAULT_ID }
-    var creating by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(startCreating) }
     var newName by rememberSaveable { mutableStateOf("") }
 
     Column(
@@ -87,6 +87,8 @@ fun ProjectsScreen(onBack: () -> Unit) {
                     onClick = {
                         if (newName.isNotBlank()) {
                             ProjectStore.create(context, newName)
+                            creating = false
+                            newName = ""
                             (context as? Activity)?.recreate()
                         }
                     },
