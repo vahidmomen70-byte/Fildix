@@ -36,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.items
@@ -1676,7 +1677,9 @@ private fun UnifiedPointEntryScreen(
         FormTabBar(selected = expandedSection - 1, onSelect = { expandedSection = it + 1 })
         Spacer(Modifier.height(10.dp))
 
+        val formListState = rememberLazyListState()
         LazyColumn(
+            state = formListState,
             modifier = Modifier
                 .weight(1f)
                 .pointerInput(Unit) {
@@ -1949,6 +1952,7 @@ private fun UnifiedPointEntryScreen(
                                         .putInt(activeWptKey, (wptNo.toIntOrNull() ?: 0) + 1).apply()
                                     message = tr("نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد.", "Point $wptNo was saved with all data in one row.")
                                     resetForNextPoint()
+                                    formListState.scrollToItem(0)
                                 }
                             } catch (error: Exception) {
                                 message = tr("ذخیره ناموفق بود: ${error.localizedMessage ?: "خطای ناشناخته"}", "Save failed: ${error.localizedMessage ?: "Unknown error"}")
@@ -2061,6 +2065,11 @@ private fun ReferenceDropdown(
         }.take(60)
     }
 
+    val typed = query
+    val typedKnown = options.any { it.abbreviation.equals(typed, ignoreCase = true) || it.name.equals(typed, ignoreCase = true) } ||
+        customTerms.any { it.equals(typed, ignoreCase = true) }
+
+    Column {
     ExposedDropdownMenuBox(
         expanded = expanded && !manualEntry,
         onExpandedChange = { if (!manualEntry) expanded = it }
@@ -2113,20 +2122,6 @@ private fun ReferenceDropdown(
                     text = { Text(tr("بدون مقدار")) },
                     onClick = { onValueChange(""); expanded = false }
                 )
-                val typed = query
-                val alreadyKnown = options.any { it.abbreviation.equals(typed, ignoreCase = true) || it.name.equals(typed, ignoreCase = true) } ||
-                    customTerms.any { it.equals(typed, ignoreCase = true) }
-                if (typed.isNotBlank() && !alreadyKnown) {
-                    DropdownMenuItem(
-                        text = { Text(tr("ذخیره «$typed» به اصطلاحات", "Save \"$typed\" as a term")) },
-                        onClick = {
-                            CustomTerms.add(context, label, typed)
-                            customVersion++
-                            onValueChange(typed)
-                            expanded = false
-                        }
-                    )
-                }
                 suggestions.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(if (option.name == option.abbreviation) option.name else "${option.abbreviation} — ${option.name}") },
@@ -2141,6 +2136,16 @@ private fun ReferenceDropdown(
                     )
                 }
             }
+        }
+    }
+        if (!manualEntry && typed.isNotBlank() && !typedKnown) {
+            TextButton(
+                onClick = {
+                    CustomTerms.add(context, label, typed)
+                    customVersion++
+                },
+                modifier = Modifier.padding(start = 8.dp)
+            ) { Text(tr("ذخیره «$typed» در فهرست", "Save \"$typed\" to the list"), color = MineralGreen, fontSize = 13.sp) }
         }
     }
 }
@@ -2734,6 +2739,7 @@ private fun SettingsScreen(
     var openAppearance by rememberSaveable { mutableStateOf(true) }
     var openDefaults by rememberSaveable { mutableStateOf(false) }
     var openLists by rememberSaveable { mutableStateOf(false) }
+    var openMyTerms by rememberSaveable { mutableStateOf(false) }
     var openData by rememberSaveable { mutableStateOf(false) }
     val settingsContext = LocalContext.current
     val settingsPrefs = remember { settingsContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -2833,6 +2839,9 @@ private fun SettingsScreen(
             }
         }
 
+        SettingsSection(tr("اصطلاحات من"), tr("اصطلاحاتی که خودتان اضافه کرده‌اید"), openMyTerms, { openMyTerms = !openMyTerms }) {
+            CustomTermsManager()
+        }
         SettingsSection(tr("فهرست‌های Excel"), tr("فایل هر فهرست جداگانه"), openLists, { openLists = !openLists }) {
             Text(
                 tr("برای هر فیلد، فایل Excel مربوط به همان فهرست را جداگانه انتخاب کن. جایگزینی یک فهرست، فهرست‌های دیگر را تغییر نمی‌دهد."),
@@ -2998,5 +3007,29 @@ private fun PlaceholderScreen(title: String, detail: String, onBack: () -> Unit)
         Text(detail, color = LightText, fontSize = 15.sp)
         Spacer(Modifier.weight(1f))
         Button(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("بازگشت")) }
+    }
+}
+
+@Composable
+private fun CustomTermsManager() {
+    val context = LocalContext.current
+    var version by remember { mutableIntStateOf(0) }
+    val labels = remember(version) { CustomTerms.allLabels(context) }
+    if (labels.isEmpty()) {
+        Text(tr("هنوز اصطلاحی اضافه نشده است."), color = SubtleText, fontSize = 12.sp)
+    }
+    labels.forEach { label ->
+        GroupCard {
+            Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
+            CustomTerms.list(context, label).forEach { term ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(term, color = LightText, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        CustomTerms.remove(context, label, term)
+                        version++
+                    }) { Text(tr("حذف"), color = SecondaryText) }
+                }
+            }
+        }
     }
 }

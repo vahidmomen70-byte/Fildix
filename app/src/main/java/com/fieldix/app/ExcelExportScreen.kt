@@ -57,30 +57,6 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
         }
     }
 
-    if (askName) {
-        AlertDialog(
-            onDismissRequest = { askName = false },
-            title = { Text(tr("نام فایل اکسل", "Excel file name")) },
-            text = {
-                OutlinedTextField(
-                    value = customName,
-                    onValueChange = { customName = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    askName = false
-                    val base = customName.trim().ifEmpty { fileName.removeSuffix(".xls") }
-                    createDocument.launch("$base.xls")
-                }) { Text(tr("ذخیره", "Save")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { askName = false }) { Text(tr("انصراف", "Cancel")) }
-            }
-        )
-    }
 
     val colors = MaterialTheme.colorScheme
     Column(
@@ -127,42 +103,60 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
             }
         }
 
-        Button(
-            onClick = { askName = true },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Icon(Icons.Filled.Download, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(if (busy) tr("در حال آماده‌سازی...") else tr("ذخیره فایل Excel"), fontWeight = FontWeight.SemiBold)
-        }
+        if (askName) {
+            OutlinedTextField(
+                value = customName,
+                onValueChange = { customName = it },
+                label = { Text(tr("نام فایل اکسل", "Excel file name")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = {
+                    askName = false
+                    val base = customName.trim().ifEmpty { fileName.removeSuffix(".xls") }
+                    createDocument.launch("$base.xls")
+                }) { Text(tr("ذخیره", "Save")) }
+                TextButton(onClick = { askName = false }) { Text(tr("انصراف", "Cancel")) }
+            }
+        } else {
+            Button(
+                onClick = { askName = true },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Filled.Download, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (busy) tr("در حال آماده‌سازی...") else tr("ذخیره فایل Excel"), fontWeight = FontWeight.SemiBold)
+            }
 
-        status?.let {
+            status?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isError) colors.error else colors.primary
+                )
+            }
+
+            OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text(tr("بازگشت")) }
+        }
+    }
+
+    @Composable
+    private fun ExportInfoRow(label: String, value: String) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                it,
+                label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isError) colors.error else colors.primary
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
             )
         }
-
-        OutlinedButton(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(14.dp)
-        ) { Text(tr("بازگشت")) }
-    }
-}
-
-@Composable
-private fun ExportInfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
