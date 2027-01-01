@@ -140,6 +140,8 @@ internal fun pal(): ThemePalette = THEMES[activeThemeKey] ?: THEMES.getValue(DEF
 private val Navy: Color get() = pal().navy
 private val CardSurface: Color get() = pal().card
 internal val MenuCardSurface: Color get() = pal().menuCard
+internal var activeWptKey: String = "next_wpt"
+
 internal val MineralGreen: Color get() = pal().accent
 private val FormBackground: Color get() = pal().formBg
 internal val LightText: Color get() = pal().text
@@ -162,6 +164,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DailyExcelWorker.schedule(this)
+        activeWptKey = ProjectStore.nextKey(ProjectStore.activeId(this))
         setContent {
             val scheme = if (pal().isDark) darkColorScheme(
                 primary = MineralGreen, onPrimary = OnAccent,
@@ -472,7 +475,7 @@ private fun FieldixApp() {
                             .remove("work_date")
                             .remove("geologist")
                             .remove("profile_no")
-                            .putInt("next_wpt", 1)
+                            .putInt(activeWptKey, 1)
                             .apply()
                         draftWaypoint = null
                         pendingLithology.clear()
@@ -551,7 +554,7 @@ private fun FieldixApp() {
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                         .putString("work_date", record.date).putString("geologist", record.geologist)
                         .putString("profile_no", record.profileNo)
-                        .putInt("next_wpt", (record.wptNo.toIntOrNull() ?: 0) + 1).apply()
+                        .putInt(activeWptKey, (record.wptNo.toIntOrNull() ?: 0) + 1).apply()
                 }
             )
             "entry_edit" -> {
@@ -931,7 +934,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
     val workDate = remember { todayJalali() }
     val sameWorkDay = prefs.getString("work_date", "") == workDate
     var number by rememberSaveable {
-        mutableStateOf(prefs.getInt("next_wpt", 1).toString().padStart(3, '0'))
+        mutableStateOf(prefs.getInt(activeWptKey, 1).toString().padStart(3, '0'))
     }
     var date by rememberSaveable { mutableStateOf(workDate) }
     var geologist by rememberSaveable {
@@ -1032,7 +1035,7 @@ private fun WaypointScreen(onBack: () -> Unit, onSaved: (Waypoint) -> Unit) {
                                 .putString("work_date", workDate)
                                 .putString("geologist", geologist.trim())
                                 .putString("profile_no", profile.trim())
-                                .putInt("next_wpt", pointNo + 1)
+                                .putInt(activeWptKey, pointNo + 1)
                                 .apply()
                             number = (pointNo + 1).toString().padStart(3, '0')
                             x = ""; y = ""; z = ""
@@ -1521,7 +1524,7 @@ private fun UnifiedPointEntryScreen(
     val today = remember { todayJalali() }
     val suggestedNo = remember(points) {
         val savedNext = points.maxOfOrNull { it.number.toIntOrNull() ?: 0 }?.plus(1) ?: 1
-        maxOf(savedNext, prefs.getInt("next_wpt", 1)).toString().padStart(3, '0')
+        maxOf(savedNext, prefs.getInt(activeWptKey, 1)).toString().padStart(3, '0')
     }
 
     var wptNo by rememberSaveable { mutableStateOf(suggestedNo) }
@@ -1943,7 +1946,7 @@ private fun UnifiedPointEntryScreen(
                                 } else {
                                     prefs.edit().putString("work_date", date.trim())
                                         .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
-                                        .putInt("next_wpt", (wptNo.toIntOrNull() ?: 0) + 1).apply()
+                                        .putInt(activeWptKey, (wptNo.toIntOrNull() ?: 0) + 1).apply()
                                     message = tr("نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد.", "Point $wptNo was saved with all data in one row.")
                                     resetForNextPoint()
                                 }
