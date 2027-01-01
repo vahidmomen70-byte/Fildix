@@ -1093,7 +1093,7 @@ private fun LithologyScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         if (record.lithology.isNotBlank()) Text("Lithology: ${record.lithology}", color = LightText)
                         if (record.colour.isNotBlank()) Text("Colour: ${record.colour}", color = LightText)
                         if (record.colourModifier.isNotBlank()) Text("Colour Modifier: ${record.colourModifier}", color = LightText)
@@ -1182,7 +1182,7 @@ private fun FaultScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Text("Type_Fault: ${record.typeFault}", color = LightText)
                         Text("Azim_Fault: ${record.azimuth}  |  Dip_Fault: ${record.dip}", color = LightText)
                         Text("Dddirection_Fault: ${record.dipDirection}  |  Rake: ${record.rake}", color = LightText)
@@ -1274,7 +1274,7 @@ private fun StructuralScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Text("Structure: ${record.structure}", color = LightText)
                         Text("Azimuth: ${record.azimuth}  |  Dip: ${record.dip}  |  DDirection: ${record.dipDirection}", color = LightText)
                         if (record.length.isNotBlank()) Text("Length: ${record.length} m", color = LightText)
@@ -1351,7 +1351,7 @@ private fun MinAltScreen(
             items(records.asReversed()) { record ->
                 Card(colors = CardDefaults.cardColors(containerColor = CardSurface)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontWeight = FontWeight.Bold)
+                        Text(tr("نقطه ${record.waypoint}", "Point ${record.waypoint}"), color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth()) {
                             MinAltCell("Mineralisation", record.mineralization, Modifier.weight(1f))
@@ -2192,7 +2192,7 @@ private fun RecordedPointsScreen(
                         ) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(tr("نقطه ${point.number}", "Point ${point.number}"), color = MineralGreen, fontWeight = FontWeight.Bold)
+                                    Text(tr("نقطه ${point.number}", "Point ${point.number}"), color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
                                     TextButton(onClick = { onEditPoint(point.number) }) { Text(tr("ویرایش")) }
                                     Text(tr("مشاهده جزئیات  ›"), color = MineralGreen, fontSize = 12.sp)
