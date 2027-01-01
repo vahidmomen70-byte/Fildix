@@ -59,8 +59,6 @@ fun ProjectsScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GeologyGlyphBadge(FieldGlyph.PROJECT, MineralGreen, 34.dp)
-                    Spacer(Modifier.width(10.dp))
                     Text(label, color = LightText, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     if (isActive) Text(tr("فعال", "Active"), color = MineralGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     if (project.id != ProjectStore.DEFAULT_ID) {
