@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -32,6 +31,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -166,6 +167,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DailyExcelWorker.schedule(this)
         activeWptKey = ProjectStore.nextKey(ProjectStore.activeId(this))
+        activeThemeKey = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("theme_mode", DEFAULT_THEME)?.takeIf { it in THEMES } ?: DEFAULT_THEME
         setContent {
             val scheme = if (pal().isDark) darkColorScheme(
                 primary = MineralGreen, onPrimary = OnAccent,
@@ -215,19 +218,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Minimal geology motif: faint bedding lines behind every screen, tinted by the theme accent. */
+/** Theme-specific geological linework, unobtrusive behind form cards and text. */
 @Composable
 private fun StrataBackground() {
-    val bedding = MineralGreen.copy(alpha = 0.07f)
-    Canvas(Modifier.fillMaxSize()) {
-        val step = 28.dp.toPx()
-        val stroke = 1.dp.toPx()
-        var y = step
-        while (y < size.height) {
-            drawLine(bedding, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
-            y += step
-        }
-    }
+    Box(
+        Modifier.fillMaxSize().background(Navy)
+            .geologyPattern(motifForTheme(activeThemeKey), MineralGreen.copy(alpha = if (pal().isDark) 0.18f else 0.12f))
+    ) {}
 }
 
 private data class Section(val name: String, val detail: String)
@@ -448,6 +445,12 @@ private fun FieldixApp() {
 
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
+        Box(
+            Modifier.fillMaxSize().geologyPattern(
+                motifForTheme(selectedTheme),
+                MineralGreen.copy(alpha = if (pal().isDark) 0.18f else 0.12f)
+            )
+        ) {
         FirstVisitTip(page)
         when (page) {
             "about" -> AboutScreen(onBack = { page = "home" }, onGuide = { page = "guide" })
@@ -646,6 +649,7 @@ private fun FieldixApp() {
                 }
             )
         }
+        }
     }
     }
 }
@@ -679,20 +683,6 @@ private fun BackChip(onBack: () -> Unit) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(tr("بازگشت"), fontWeight = FontWeight.Medium)
-    }
-}
-
-/** Faint topographic contour arcs in the top-right corner. */
-@Composable
-private fun ContourArcs(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val cx = size.width * 0.85f
-        val cy = size.height * 0.15f
-        var r = size.height * 0.18f
-        repeat(4) { i ->
-            drawCircle(color, radius = r, center = Offset(cx, cy), alpha = 1f - i * 0.18f, style = Stroke(width = 1.dp.toPx()))
-            r += size.height * 0.22f
-        }
     }
 }
 
@@ -786,8 +776,9 @@ private fun HomeTile(title: String, icon: ImageVector, accent: Color, modifier: 
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
     ) {
-        Box(Modifier.fillMaxWidth()) {
-        ContourArcs(accent.copy(alpha = 0.22f), Modifier.fillMaxSize())
+        Box(Modifier.fillMaxWidth().geologyPattern(
+            motifForTheme(activeThemeKey), accent.copy(alpha = if (pal().isDark) 0.24f else 0.19f)
+        )) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -882,14 +873,7 @@ private fun HomeScreen(
             Column(
                 Modifier.fillMaxWidth()
                     .background(Brush.linearGradient(listOf(MineralGreen, lerp(MineralGreen, Color.Black, 0.3f), lerp(MineralGreen, Color.Black, 0.5f))))
-                    .drawBehind {
-                        val step = 22.dp.toPx()
-                        var x = -size.height
-                        while (x < size.width) {
-                            drawLine(Color.White.copy(alpha = 0.10f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.dp.toPx())
-                            x += step
-                        }
-                    }
+                    .geologyPattern(motifForTheme(activeThemeKey), Color.White.copy(alpha = 0.20f))
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2710,6 +2694,37 @@ private fun isLeap(year: Int): Boolean =
 /** Text colour for content placed on the accent colour. */
 internal val OnAccent: Color get() = if (pal().isDark) Color(0xFF102A43) else Color.White
 
+/** Each theme has a small preview in its own palette, even before selection. */
+@Composable
+private fun ThemeChoiceTile(
+    title: String, themeKey: String, selected: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    val palette = THEMES.getValue(themeKey)
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier.clip(shape)
+            .background(palette.card)
+            .border(if (selected) 2.dp else 1.dp, if (selected) palette.accent else palette.secondary.copy(alpha = 0.32f), shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.size(34.dp, 30.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(palette.navy)
+                .border(1.dp, palette.accent.copy(alpha = 0.32f), RoundedCornerShape(7.dp))
+                .geologyPattern(motifForTheme(themeKey), palette.accent.copy(alpha = 0.85f), compact = true)
+        ) {}
+        Text(title, color = palette.text, fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.weight(1f))
+    }
+}
+
 @Composable
 private fun ChoiceTile(title: String, accent: Color, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
@@ -2817,9 +2832,9 @@ private fun SettingsScreen(
             themeOptions.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { (key, title) ->
-                        ChoiceTile(
+                        ThemeChoiceTile(
                             title = title,
-                            accent = THEMES.getValue(key).accent,
+                            themeKey = key,
                             selected = selectedTheme == key,
                             modifier = Modifier.weight(1f),
                             onClick = { onThemeChange(key) }
