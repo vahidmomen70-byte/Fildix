@@ -16,6 +16,7 @@ object ProjectStore {
     private const val PREFS = "fieldix_projects"
     private const val KEY_LIST = "list"
     private const val KEY_ACTIVE = "active"
+    private const val KEY_PENDING_DELETIONS = "pending_deletions"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -49,10 +50,48 @@ object ProjectStore {
     /** Preference key of the next point number. Each project has its own counter. */
     fun nextKey(id: String): String = if (id == DEFAULT_ID) "next_wpt" else "next_wpt_$id"
 
+    @Synchronized
     fun setActive(context: Context, id: String) {
-        prefs(context).edit().putString(KEY_ACTIVE, id).apply()
+        if (id == DEFAULT_ID || savedProjects(context).any { it.id == id }) {
+            prefs(context).edit().putString(KEY_ACTIVE, id).apply()
+        }
     }
 
+    /**
+     * Remove a user-created project and queue its database for deletion.
+     * Active project changes and the deletion queue are saved together.
+     */
+    @Synchronized
+    fun delete(context: Context, id: String): Boolean {
+        if (id == DEFAULT_ID) return false
+        val current = savedProjects(context)
+        if (current.none { it.id == id }) return false
+        val array = JSONArray()
+        current.filterNot { it.id == id }.forEach {
+            array.put(JSONObject().put("id", it.id).put("name", it.name))
+        }
+        val pending = pendingDeletions(context) + id
+        val editor = prefs(context).edit()
+            .putString(KEY_LIST, array.toString())
+            .putStringSet(KEY_PENDING_DELETIONS, pending)
+        if (activeId(context) == id) editor.putString(KEY_ACTIVE, DEFAULT_ID)
+        editor.apply()
+        context.getSharedPreferences("fieldix_local_data", Context.MODE_PRIVATE)
+            .edit().remove(nextKey(id)).apply()
+        return true
+    }
+
+    @Synchronized
+    fun pendingDeletions(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_PENDING_DELETIONS, emptySet()).orEmpty().toSet()
+
+    @Synchronized
+    fun finishDeletion(context: Context, id: String) {
+        prefs(context).edit()
+            .putStringSet(KEY_PENDING_DELETIONS, pendingDeletions(context) - id).apply()
+    }
+
+    @Synchronized
     fun create(context: Context, name: String): FieldProject {
         val project = FieldProject(UUID.randomUUID().toString().replace("-", "").take(12), name.trim())
         val array = JSONArray()

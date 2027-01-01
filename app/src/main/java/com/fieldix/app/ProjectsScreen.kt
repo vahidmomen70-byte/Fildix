@@ -14,12 +14,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fieldix.app.data.ProjectStore
+import com.fieldix.app.data.FieldixDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ProjectsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val projects = ProjectStore.all(context)
+    var projects by remember { mutableStateOf(ProjectStore.all(context)) }
     val activeId = ProjectStore.activeId(context)
+    val scope = rememberCoroutineScope()
+    var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val deleteProject = projects.firstOrNull { it.id == deleteId && it.id != ProjectStore.DEFAULT_ID }
     var creating by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
 
@@ -50,6 +57,12 @@ fun ProjectsScreen(onBack: () -> Unit) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, color = LightText, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     if (isActive) Text(tr("فعال", "Active"), color = MineralGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (project.id != ProjectStore.DEFAULT_ID) {
+                        TextButton(
+                            onClick = { deleteId = project.id },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) { Text(tr("حذف", "Delete")) }
+                    }
                 }
             }
         }
@@ -78,5 +91,49 @@ fun ProjectsScreen(onBack: () -> Unit) {
                 TextButton(onClick = { creating = false; newName = "" }) { Text(tr("انصراف", "Cancel")) }
             }
         }
+    }
+
+    if (deleteProject != null) {
+        AlertDialog(
+            onDismissRequest = { deleteId = null },
+            title = { Text(tr("حذف پروژه", "Delete project")) },
+            text = {
+                Text(
+                    tr(
+                        "پروژه «${deleteProject.name}» و تمام نقاط و اطلاعات برداشت آن برای همیشه حذف می‌شوند. فایل‌های Excel ذخیره‌شده حذف نمی‌شوند.",
+                        "Project \"${deleteProject.name}\" and all of its recorded points and field data will be permanently deleted. Exported Excel files will be kept."
+                    ) + if (deleteProject.id == activeId) {
+                        "\n\n" + tr("پروژه‌ی اصلی فعال خواهد شد.", "The main project will become active.")
+                    } else ""
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        val wasActive = deleteProject.id == activeId
+                        if (ProjectStore.delete(context, deleteProject.id)) {
+                            deleteId = null
+                            projects = ProjectStore.all(context)
+                            if (wasActive) {
+                                // Recreate first so the old database's observers are disposed.
+                                (context as? Activity)?.recreate()
+                            } else {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        FieldixDatabase.cleanupDeletedProjects(context)
+                                    }
+                                }
+                            }
+                        } else {
+                            deleteId = null
+                        }
+                    }
+                ) { Text(tr("حذف پروژه", "Delete project")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteId = null }) { Text(tr("انصراف", "Cancel")) }
+            }
+        )
     }
 }
