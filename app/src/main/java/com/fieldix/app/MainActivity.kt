@@ -2055,7 +2055,7 @@ private fun ReferenceDropdown(
     var manualEntry by rememberSaveable(label) { mutableStateOf(false) }
     val context = LocalContext.current
     var customVersion by remember(label) { mutableIntStateOf(0) }
-    var onlyNew by remember(label) { mutableStateOf(CustomTerms.onlyNew(context, label)) }
+    val onlyNew = remember(label, customVersion) { CustomTerms.onlyNew(context, label) }
     val customTerms = remember(label, customVersion) { CustomTerms.list(context, label) }
 
     // Two leading spaces switch this field from reference search to unrestricted manual entry.
@@ -2119,14 +2119,6 @@ private fun ReferenceDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                DropdownMenuItem(
-                    text = { Text(tr("فقط اصطلاحات جدید", "Only new terms")) },
-                    leadingIcon = { Checkbox(checked = onlyNew, onCheckedChange = null) },
-                    onClick = {
-                        onlyNew = !onlyNew
-                        CustomTerms.setOnlyNew(context, label, onlyNew)
-                    }
-                )
                 DropdownMenuItem(
                     text = { Text(tr("بدون مقدار")) },
                     onClick = { onValueChange(""); expanded = false }
