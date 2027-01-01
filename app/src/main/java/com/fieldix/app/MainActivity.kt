@@ -702,7 +702,7 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun HomeTile(
     title: String, icon: ImageVector, modifier: Modifier = Modifier,
-    glyph: FieldGlyph? = null, onClick: () -> Unit
+    onClick: () -> Unit
 ) {
     val accent = MineralGreen
     Card(
@@ -717,15 +717,11 @@ private fun HomeTile(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            if (glyph != null) {
-                GeologyGlyphBadge(glyph, accent, 40.dp)
-            } else {
-                Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
-                }
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
             }
             Text(title, color = LightText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -744,17 +740,9 @@ private fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-                    .background(MenuCardSurface),
-                contentAlignment = Alignment.Center
-            ) { ThemeGeologyIcon(motifForTheme(activeThemeKey), MineralGreen, Modifier.size(31.dp)) }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("FIELDIX", color = LightText, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
-            }
+        Column {
+            Text("FIELDIX", color = LightText, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
         }
         Card(
             onClick = onProjects,
@@ -765,7 +753,6 @@ private fun HomeScreen(
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GeologyGlyphBadge(FieldGlyph.PROJECT, MineralGreen, 42.dp)
                 Column(Modifier.weight(1f)) {
                     Text(tr("پروژه فعال", "Active project"), color = SubtleText, fontSize = 12.sp)
                     Text(activeProject, color = LightText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -794,18 +781,11 @@ private fun HomeScreen(
             border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f))
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tr("برداشت صحرایی", "Field survey"), color = LightText, fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold, lineHeight = 27.sp)
-                        Text(tr("ثبت و مدیریت اطلاعات زمین‌شناسی هر نقطه", "Record and manage geological data for each point."),
-                            color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                    MineralArtwork(
-                        motifForTheme(activeThemeKey), pal(),
-                        Modifier.size(104.dp).clip(RoundedCornerShape(18.dp)).background(MenuCardSurface)
-                    )
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("برداشت صحرایی", "Field survey"), color = LightText, fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold, lineHeight = 27.sp)
+                    Text(tr("ثبت و مدیریت اطلاعات زمین‌شناسی هر نقطه", "Record and manage geological data for each point."),
+                        color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Button(
                     onClick = { onSection("WP & CS") },
@@ -813,15 +793,13 @@ private fun HomeScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MineralGreen, contentColor = OnAccent)
                 ) {
-                    GeologyGlyph(FieldGlyph.WAYPOINT, OnAccent, Modifier.size(21.dp))
-                    Spacer(Modifier.width(8.dp))
                     Text(tr("شروع برداشت نقطه جدید", "Start new point"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Modifier.weight(1f), glyph = FieldGlyph.WAYPOINT, onClick = onRecorded)
-            HomeTile(tr("خروجی Excel"), Icons.Filled.Download, Modifier.weight(1f), glyph = FieldGlyph.EXPORT, onClick = onExport)
+            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Modifier.weight(1f), onClick = onRecorded)
+            HomeTile(tr("خروجی Excel"), Icons.Filled.Download, Modifier.weight(1f), onClick = onExport)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HomeTile(licenseLabel, Icons.Filled.VerifiedUser, Modifier.weight(1f), onClick = onLicense)
@@ -1303,12 +1281,12 @@ private fun MinAltCell(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** Seven geological section tabs. Each has a foreground glyph and its original label. */
+/** Seven point-entry section tabs with text labels. */
 @Composable
 private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("WP & CS", "Lithology", "MIN & ALT", "Struct.", "Fault", "SMP & DESC", "Drilling")
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min)
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(14.dp)).background(CardSurface)
             .border(1.dp, SecondaryText.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
             .padding(3.dp),
@@ -1317,16 +1295,14 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
         labels.forEachIndexed { index, label ->
             val number = index + 1
             val isSelected = selected == number
-            val ink = if (isSelected) MineralGreen else SecondaryText
             Column(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp))
                     .background(if (isSelected) MenuCardSurface else Color.Transparent)
                     .selectable(selected = isSelected, onClick = { onSelect(number) })
                     .padding(vertical = 7.dp, horizontal = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.Center
             ) {
-                GeologyGlyph(glyphForSection(number), ink, Modifier.size(21.dp))
                 Text(
                     label, color = if (isSelected) MineralGreen else LightText,
                     fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -1339,7 +1315,7 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
 
 /** Card for the selected tab's fields. It has no toggle, since the tab bar already switches sections. */
 @Composable
-private fun FormPanel(title: String, glyph: FieldGlyph, content: @Composable ColumnScope.() -> Unit) {
+private fun FormPanel(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CardSurface),
@@ -1349,8 +1325,7 @@ private fun FormPanel(title: String, glyph: FieldGlyph, content: @Composable Col
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                GeologyGlyphBadge(glyph, MineralGreen, 34.dp)
+                verticalAlignment = Alignment.CenterVertically) {
                 Text(title, color = LightText, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
             content()
@@ -1607,7 +1582,7 @@ private fun UnifiedPointEntryScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (expandedSection == 1) item {
-                FormPanel(title = tr("1. WP & CS | اطلاعات نقطه", "1. WP & CS | Point info"), glyph = FieldGlyph.WAYPOINT) {
+                FormPanel(title = tr("1. WP & CS | اطلاعات نقطه", "1. WP & CS | Point info")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
@@ -1661,7 +1636,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 2) item {
-                FormPanel(title = tr("2. Lithology | سنگ‌شناسی", "2. Lithology | Lithology"), glyph = FieldGlyph.LITHOLOGY) {
+                FormPanel(title = tr("2. Lithology | سنگ‌شناسی", "2. Lithology | Lithology")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Lithology", lithology, { lithology = it }, FieldixReferenceData.get("rock"))
                         ReferenceDropdown("Colour", colour, { colour = it }, FieldixReferenceData.get("color"))
@@ -1671,7 +1646,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 3) item {
-                FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration"), glyph = FieldGlyph.MINERAL) {
+                FormPanel(title = tr("3. MIN & ALT | کانی‌سازی و دگرسانی", "3. MIN & ALT | Minerals & alteration")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Mineralisation", mineral, { mineral = it }, FieldixReferenceData.get("mineral"))
                         ReferenceDropdown("Alt.weak", weak, { weak = it }, FieldixReferenceData.get("alterationWeak"))
@@ -1681,7 +1656,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 4) item {
-                FormPanel(title = tr("4. Structural | اطلاعات ساختاری", "4. Structural | Structural data"), glyph = FieldGlyph.STRUCTURE) {
+                FormPanel(title = tr("4. Structural | اطلاعات ساختاری", "4. Structural | Structural data")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Structur", structure, { structure = it }, FieldixReferenceData.get("structure"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -1705,7 +1680,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 5) item {
-                FormPanel(title = tr("5. Fault | اطلاعات گسل", "5. Fault | Fault data"), glyph = FieldGlyph.FAULT) {
+                FormPanel(title = tr("5. Fault | اطلاعات گسل", "5. Fault | Fault data")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ReferenceDropdown("Type_Fault", typeFault, { typeFault = it }, FieldixReferenceData.get("typeFault"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -1722,7 +1697,7 @@ private fun UnifiedPointEntryScreen(
                 }
             }
             if (expandedSection == 6) item {
-                FormPanel(title = tr("6. SMP & DESC | نمونه و توضیحات", "6. SMP & DESC | Sample & description"), glyph = FieldGlyph.SAMPLE) {
+                FormPanel(title = tr("6. SMP & DESC | نمونه و توضیحات", "6. SMP & DESC | Sample & description")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         PointInputField("Sample ID", anlz, { anlz = it })
                         if (!isEditing && previousSampleIds.isNotEmpty()) {
@@ -1778,7 +1753,7 @@ private fun UnifiedPointEntryScreen(
             }
 
             if (expandedSection == 7) item {
-                FormPanel(title = tr("7. Drilling | گمانه", "7. Drilling | Drilling"), glyph = FieldGlyph.DRILL) {
+                FormPanel(title = tr("7. Drilling | گمانه", "7. Drilling | Drilling")) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         PointInputField(tr("اسم (Name)"), drillName, { drillName = it })
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -2636,10 +2611,6 @@ private fun ThemeChoiceTile(
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        MineralArtwork(
-            motifForTheme(themeKey), palette,
-            Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(9.dp)).background(palette.menuCard)
-        )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(palette.accent))
