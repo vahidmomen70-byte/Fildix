@@ -46,6 +46,9 @@ object ProjectStore {
     /** Database file name of a project. The default project keeps the original file. */
     fun dbName(id: String): String = if (id == DEFAULT_ID) "fieldix_local.db" else "fieldix_project_$id.db"
 
+    /** Preference key of the next point number. Each project has its own counter. */
+    fun nextKey(id: String): String = if (id == DEFAULT_ID) "next_wpt" else "next_wpt_$id"
+
     fun setActive(context: Context, id: String) {
         prefs(context).edit().putString(KEY_ACTIVE, id).apply()
     }
