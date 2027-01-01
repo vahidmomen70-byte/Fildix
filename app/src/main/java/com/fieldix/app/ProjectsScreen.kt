@@ -1,6 +1,8 @@
 package com.fieldix.app
 
 import android.app.Activity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,7 +53,9 @@ fun ProjectsScreen(onBack: () -> Unit) {
                         (context as? Activity)?.recreate()
                     }
                 },
-                colors = CardDefaults.cardColors(containerColor = MenuCardSurface),
+                colors = CardDefaults.cardColors(containerColor = if (isActive) MenuCardSurface else pal().card),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, if (isActive) MineralGreen.copy(alpha = 0.35f) else SecondaryText.copy(alpha = 0.16f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
