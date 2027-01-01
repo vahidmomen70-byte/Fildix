@@ -51,7 +51,7 @@ suspend fun writeFieldixXls(output: OutputStream, dao: FieldixDao) {
         val formats = mutableMapOf<String, WritableCellFormat>()
         records.forEachIndexed { index, row ->
             writeRow(sheet, index + 1, headers, formats, listOf(
-                row.fid, row.id.toString(), row.wptNo, row.date, row.geologist, row.profileNo,
+                row.fid, "", row.wptNo, row.date, row.geologist, row.profileNo,
                 row.xUtm, row.yUtm, row.zUtm,
                 row.lithology, row.colour, row.colourModifier, row.contact,
                 row.mineral, row.weak, row.moderate, row.strong,
@@ -69,7 +69,7 @@ suspend fun writeFieldixXls(output: OutputStream, dao: FieldixDao) {
 
 /** Numeric fields only; dates, rock/mineral abbreviations, sample codes and descriptions stay text. */
 private val numericColumns = setOf(
-    "FID", "Id", "WPT_NO", "Profile_No", "X_UTM", "Y_UTM", "Z_UTM",
+    "FID", "WPT_NO", "Profile_No", "X_UTM", "Y_UTM", "Z_UTM",
     "Azimut_lay", "Dip", "DDirection", "Length", "Thickness",
     "Azim_Fault", "Dip_Fault", "Dddirection_Fault", "Rake", "Pic_Num",
     "Drill_Azimuth", "Drill_Dip", "Drill_Depth_Proposed"
