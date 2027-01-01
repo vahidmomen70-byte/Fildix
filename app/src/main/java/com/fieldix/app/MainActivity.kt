@@ -1675,7 +1675,7 @@ private fun UnifiedPointEntryScreen(
             BackChip(onBack)
         }
 
-        FormTabBar(selected = expandedSection - 1, onSelect = { expandedSection = it + 1 })
+        FormTabBar(selected = expandedSection, onSelect = { expandedSection = it })
         Spacer(Modifier.height(10.dp))
 
         val formListState = rememberLazyListState()
