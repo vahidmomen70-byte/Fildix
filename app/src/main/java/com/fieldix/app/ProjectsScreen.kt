@@ -21,7 +21,7 @@ fun ProjectsScreen(onBack: () -> Unit) {
     val projects = ProjectStore.all(context)
     val activeId = ProjectStore.activeId(context)
     var creating by rememberSaveable { mutableStateOf(false) }
-    var newName by rememberSaveable { mutableStateOf("") }
+    var newName by rememberSaveable { mutableStateOf(projects.lastOrNull { it.id != ProjectStore.DEFAULT_ID }?.name ?: "") }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
