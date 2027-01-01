@@ -1553,7 +1553,7 @@ private fun UnifiedPointEntryScreen(
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var propertyExpanded by remember { mutableStateOf(false) }
-    var expandedSection by rememberSaveable { mutableIntStateOf(1) }
+    var expandedSection by rememberSaveable { mutableIntStateOf(2) }
     var dipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var faultDipDirectionManual by rememberSaveable { mutableStateOf(false) }
     var oldWorks by rememberSaveable { mutableStateOf(false) }
@@ -1629,7 +1629,7 @@ private fun UnifiedPointEntryScreen(
     }
 
     fun resetForNextPoint() {
-        expandedSection = 1
+        expandedSection = 2
         val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
         wptNo = next
         date = todayJalali()
@@ -1653,7 +1653,7 @@ private fun UnifiedPointEntryScreen(
             BackChip(onBack)
         }
 
-        FormTabBar(selected = expandedSection, onSelect = { expandedSection = it })
+        FormTabBar(selected = expandedSection - 1, onSelect = { expandedSection = it + 1 })
         Spacer(Modifier.height(10.dp))
 
         LazyColumn(
