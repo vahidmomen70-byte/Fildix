@@ -23,11 +23,11 @@ import androidx.compose.ui.unit.dp
 internal enum class GeologyMotif { STRATA, CONTOURS, FAULT, VEINS, CRYSTAL, FOLDS }
 
 internal fun motifForTheme(key: String): GeologyMotif = when (key) {
-    "desert", "summer" -> GeologyMotif.STRATA
-    "slate", "s_slate" -> GeologyMotif.FAULT
-    "forest", "spring", "telegram" -> GeologyMotif.CONTOURS
+    "earth", "desert", "summer" -> GeologyMotif.STRATA
+    "dark", "slate", "s_slate" -> GeologyMotif.FAULT
+    "hybrid", "forest", "spring", "telegram" -> GeologyMotif.CONTOURS
     "amber", "s_amber", "autumn" -> GeologyMotif.VEINS
-    "mist", "winter", "s_mist" -> GeologyMotif.CRYSTAL
+    "light", "mist", "winter", "s_mist" -> GeologyMotif.CRYSTAL
     "s_desert", "s_forest" -> GeologyMotif.FOLDS
     else -> GeologyMotif.CONTOURS
 }
