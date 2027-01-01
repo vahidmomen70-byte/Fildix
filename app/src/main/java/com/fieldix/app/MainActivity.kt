@@ -785,7 +785,7 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun HomeTile(
     title: String, icon: ImageVector, modifier: Modifier = Modifier,
-    metric: String? = null, onClick: () -> Unit
+    metric: String? = null, relief: ReliefMark? = null, onClick: () -> Unit
 ) {
     val accent = MineralGreen
     Card(
@@ -806,7 +806,12 @@ private fun HomeTile(
                     Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.10f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
+                    if (relief != null) {
+                        FieldworkReliefIcon(relief, Modifier.size(32.dp),
+                            surface = androidx.compose.ui.graphics.lerp(CardSurface, accent, 0.10f))
+                    } else {
+                        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
+                    }
                 }
                 if (metric != null) {
                     Text(metric, color = accent, fontSize = 24.sp, fontWeight = FontWeight.Bold,
@@ -831,10 +836,14 @@ private fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("FIELDIX", color = LightText, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-            Box(Modifier.width(30.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(MineralGreen))
-            Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("FIELDIX", color = LightText, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Box(Modifier.width(30.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(MineralGreen))
+                Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
+            }
+            FieldworkReliefIcon(ReliefMark.COMPASS, Modifier.size(42.dp), surface = Navy)
         }
         Card(
             onClick = onProjects,
@@ -881,8 +890,12 @@ private fun HomeScreen(
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("برداشت صحرایی", "Field survey"), color = LightText, fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold, lineHeight = 27.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("برداشت صحرایی", "Field survey"), color = LightText, fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, lineHeight = 27.sp, modifier = Modifier.weight(1f))
+                        FieldworkReliefIcon(ReliefMark.HAMMER, Modifier.size(32.dp), surface = CardSurface)
+                    }
                     Text(tr("ثبت و مدیریت اطلاعات زمین‌شناسی هر نقطه", "Record and manage geological data for each point."),
                         color = SecondaryText, fontSize = 12.sp, lineHeight = 18.sp)
                 }
@@ -897,11 +910,11 @@ private fun HomeScreen(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Modifier.weight(1f), metric = pointCount.toString(), onClick = onRecorded)
+            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Modifier.weight(1f), metric = pointCount.toString(), relief = ReliefMark.WAYPOINT, onClick = onRecorded)
             HomeTile(tr("خروجی Excel"), Icons.Filled.Download, Modifier.weight(1f), onClick = onExport)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile(licenseLabel, Icons.Filled.VerifiedUser, Modifier.weight(1f), onClick = onLicense)
+            HomeTile(licenseLabel, Icons.Filled.VerifiedUser, Modifier.weight(1f), relief = ReliefMark.CRYSTAL, onClick = onLicense)
             HomeTile(tr("تنظیمات", "Settings"), Icons.Filled.Settings, Modifier.weight(1f), onClick = onSettings)
         }
         TextButton(onClick = onAbout, modifier = Modifier.align(Alignment.CenterHorizontally)) {

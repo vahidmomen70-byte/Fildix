@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.fieldix.app.DataDisclosureScreen
+import com.fieldix.app.FieldworkReliefIcon
+import com.fieldix.app.ReliefMark
 import com.fieldix.app.R
 import com.fieldix.app.tr
 import com.fieldix.app.activeLanguage
@@ -143,17 +145,24 @@ internal fun AccountEntryScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                Modifier.size(76.dp).clip(RoundedCornerShape(23.dp))
-                    .background(Color.White.copy(alpha = 0.09f))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(23.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painterResource(R.drawable.fieldix_icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(56.dp)
-                )
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                FieldworkReliefIcon(ReliefMark.HAMMER, Modifier.size(32.dp),
+                    surface = Color(0xFF17394A), accent = EntryAccent)
+                Box(
+                    Modifier.size(76.dp).clip(RoundedCornerShape(23.dp))
+                        .background(Color.White.copy(alpha = 0.09f))
+                        .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(23.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painterResource(R.drawable.fieldix_icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp)
+                    )
+                }
+                FieldworkReliefIcon(ReliefMark.CRYSTAL, Modifier.size(32.dp),
+                    surface = Color(0xFF17394A), accent = EntryAccent)
             }
             Spacer(Modifier.height(14.dp))
             Text("FIELDIX", color = EntryInk, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)

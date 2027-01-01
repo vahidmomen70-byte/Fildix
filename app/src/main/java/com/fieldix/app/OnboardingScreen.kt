@@ -7,10 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -30,7 +25,7 @@ import androidx.compose.ui.unit.sp
 
 const val ONBOARDING_KEY = "onboarding_done"
 
-private data class OnboardingPage(val title: String, val text: String, val icon: ImageVector?)
+private data class OnboardingPage(val title: String, val text: String, val mark: ReliefMark?)
 
 /**
  * Short guide shown once after the data disclosure. Can be skipped at any time.
@@ -47,17 +42,17 @@ fun OnboardingScreen(onDone: () -> Unit) {
         OnboardingPage(
             tr("ثبت نقطه‌ی برداشت"),
             tr("ابتدا یک پروژه بسازید یا انتخاب کنید. از صفحه‌ی اصلی، «شروع برداشت نقطه جدید» را بزنید و فرم را بخش به بخش پر کنید."),
-            Icons.Filled.LocationOn
+            ReliefMark.WAYPOINT
         ),
         OnboardingPage(
             tr("گمانه و خروجی"),
             tr("نقاط ثبت‌شده را ببینید، گمانه‌ها را با نام، ازیموت، شیب و عمق ثبت کنید و همه‌ی داده‌ها را در فایل Excel خروجی بگیرید."),
-            Icons.Filled.Download
+            ReliefMark.FAULT
         ),
         OnboardingPage(
             tr("تنظیمات و حساب"),
             tr("زبان، تم و ظاهر را از تنظیمات تغییر دهید. برای فعال‌سازی اشتراک یا مدیریت حساب، بخش لایسنس را ببینید."),
-            Icons.Filled.Settings
+            ReliefMark.CRYSTAL
         )
     )
     var index by rememberSaveable { mutableIntStateOf(0) }
@@ -109,11 +104,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Surface(color = palette.menuCard, shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-                            if (page.icon == null) {
+                            if (page.mark == null) {
                                 Image(painterResource(R.drawable.fieldix_icon), contentDescription = null,
                                     modifier = Modifier.size(38.dp))
                             } else {
-                                Icon(page.icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(27.dp))
+                                FieldworkReliefIcon(page.mark, Modifier.size(40.dp), surface = palette.menuCard)
                             }
                         }
                     }

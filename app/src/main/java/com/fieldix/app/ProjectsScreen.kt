@@ -38,6 +38,7 @@ fun ProjectsScreen(onBack: () -> Unit, startCreating: Boolean = false) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldworkReliefIcon(ReliefMark.MAP, Modifier.size(30.dp), surface = pal().navy)
             Text(tr("پروژه‌ها", "Projects"), color = LightText, fontSize = 24.sp,
                 fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp),

@@ -42,8 +42,12 @@ fun DataDisclosureScreen(onAccept: () -> Unit, onCancel: (() -> Unit)? = null) {
                 Text("FIELDIX", color = palette.accent, fontWeight = FontWeight.Bold,
                     fontSize = 14.sp, letterSpacing = 1.2.sp)
                 Box(Modifier.width(28.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(palette.accent))
-                Text(tr("حریم خصوصی و داده‌ها", "Privacy and data"), color = palette.text,
-                    fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("حریم خصوصی و داده‌ها", "Privacy and data"), color = palette.text,
+                        fontWeight = FontWeight.Bold, fontSize = 25.sp, modifier = Modifier.weight(1f))
+                    FieldworkReliefIcon(ReliefMark.WAYPOINT, Modifier.size(32.dp), surface = palette.navy)
+                }
                 Text(
                     tr(
                         "فیلدیکس برای کارکرد حساب و ثبت برداشت از داده‌های زیر استفاده می‌کند:",
