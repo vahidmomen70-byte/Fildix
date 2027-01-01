@@ -130,33 +130,33 @@ fun ExcelExportScreen(dao: FieldixDao, onBack: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text(if (busy) tr("در حال آماده‌سازی...") else tr("ذخیره فایل Excel"), fontWeight = FontWeight.SemiBold)
             }
-
-            status?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isError) colors.error else colors.primary
-                )
-            }
-
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) { Text(tr("بازگشت")) }
         }
-    }
 
-    @Composable
-    private fun ExportInfoRow(label: String, value: String) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        status?.let {
             Text(
-                label,
+                it,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                color = if (isError) colors.error else colors.primary
             )
         }
+
+        OutlinedButton(
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text(tr("بازگشت")) }
+    }
+}
+
+@Composable
+private fun ExportInfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
