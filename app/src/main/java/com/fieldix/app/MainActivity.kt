@@ -2055,13 +2055,17 @@ private fun ReferenceDropdown(
     var manualEntry by rememberSaveable(label) { mutableStateOf(false) }
     val context = LocalContext.current
     var customVersion by remember(label) { mutableIntStateOf(0) }
-    val onlyNew = remember(label, customVersion) { CustomTerms.onlyNew(context, label) }
+    val onlyNew = remember(context) { CustomTerms.onlyNew(context) }
     val customTerms = remember(label, customVersion) { CustomTerms.list(context, label) }
 
     // Two leading spaces switch this field from reference search to unrestricted manual entry.
     val query = value.trim()
     val source = remember(options, customTerms, onlyNew) {
-        if (onlyNew) customTerms.map { ReferenceOption(it, it) } else options
+        val savedOptions = customTerms.map { ReferenceOption(it, it) }
+        if (onlyNew) savedOptions else savedOptions.filterNot { saved ->
+            options.any { it.name.equals(saved.name, ignoreCase = true) ||
+                it.abbreviation.equals(saved.abbreviation, ignoreCase = true) }
+        } + options
     }
     val suggestions = remember(source, query) {
         if (query.isBlank()) source.take(40)
@@ -3016,23 +3020,29 @@ private fun CustomTermsManager() {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     val labels = remember(version) { CustomTerms.allLabels(context) }
+    var onlyNew by remember(context) { mutableStateOf(CustomTerms.onlyNew(context)) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = onlyNew,
+            onCheckedChange = {
+                onlyNew = it
+                CustomTerms.setOnlyNew(context, it)
+            }
+        )
+        Column(Modifier.weight(1f)) {
+            Text(tr("فقط اصطلاحات جدید", "Only new terms"), color = LightText)
+            Text(
+                tr("برای همه فهرست‌های انتخاب اصطلاحات اعمال می‌شود.", "Applies to all terminology dropdowns."),
+                color = SecondaryText, fontSize = 12.sp
+            )
+        }
+    }
     if (labels.isEmpty()) {
         Text(tr("هنوز اصطلاحی اضافه نشده است."), color = SubtleText, fontSize = 12.sp)
     }
     labels.forEach { label ->
         GroupCard {
             Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
-            var onlyNew by remember(label) { mutableStateOf(CustomTerms.onlyNew(context, label)) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = onlyNew,
-                    onCheckedChange = {
-                        onlyNew = it
-                        CustomTerms.setOnlyNew(context, label, it)
-                    }
-                )
-                Text(tr("فقط اصطلاحات جدید", "Only new terms"), color = LightText)
-            }
             CustomTerms.list(context, label).forEach { term ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(term, color = LightText, modifier = Modifier.weight(1f))

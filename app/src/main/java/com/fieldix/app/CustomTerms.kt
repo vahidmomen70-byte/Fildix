@@ -39,9 +39,12 @@ internal object CustomTerms {
     fun allLabels(context: Context): List<String> =
         prefs(context).all.keys.filterNot { it.startsWith("only_new_") }.filter { list(context, it).isNotEmpty() }.sorted()
 
-    fun onlyNew(context: Context, key: String): Boolean = prefs(context).getBoolean("only_new_$key", false)
+    // A single app-wide filter; legacy per-list flags are no longer used.
+    private const val ONLY_NEW_ALL = "only_new_all"
 
-    fun setOnlyNew(context: Context, key: String, enabled: Boolean) {
-        prefs(context).edit().putBoolean("only_new_$key", enabled).apply()
+    fun onlyNew(context: Context): Boolean = prefs(context).getBoolean(ONLY_NEW_ALL, false)
+
+    fun setOnlyNew(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(ONLY_NEW_ALL, enabled).apply()
     }
 }
