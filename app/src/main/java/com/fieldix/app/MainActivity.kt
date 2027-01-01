@@ -413,6 +413,7 @@ private fun FieldixApp() {
     }
 
     LaunchedEffect(database) {
+        withContext(Dispatchers.IO) { FieldixDatabase.cleanupDeletedProjects(context) }
         if (ProjectStore.activeId(context) == ProjectStore.DEFAULT_ID) migrateLegacyFieldData(context, database)
     }
 

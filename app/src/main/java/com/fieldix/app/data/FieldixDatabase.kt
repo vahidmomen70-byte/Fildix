@@ -586,8 +586,8 @@ abstract class FieldixDatabase : RoomDatabase() {
 
         /** Returns the database of the active project. Switching project opens that project's own file. */
         fun getInstance(context: Context): FieldixDatabase {
-            val name = ProjectStore.dbName(ProjectStore.activeId(context))
             return synchronized(this) {
+                val name = ProjectStore.dbName(ProjectStore.activeId(context))
                 val current = INSTANCE
                 if (current != null && OPEN_NAME == name) {
                     current
@@ -604,6 +604,24 @@ abstract class FieldixDatabase : RoomDatabase() {
                             OPEN_NAME = name
                         }
                 }
+            }
+        }
+
+        /** Delete only queued project files that are no longer open or active. */
+        fun cleanupDeletedProjects(context: Context) = synchronized(this) {
+            for (id in ProjectStore.pendingDeletions(context)) {
+                if (id == ProjectStore.DEFAULT_ID || id == ProjectStore.activeId(context)) continue
+                val name = ProjectStore.dbName(id)
+                if (name == OPEN_NAME) continue
+                // A failed deletion is retried at the next app start.
+                val removed = runCatching {
+                    val path = context.getDatabasePath(name)
+                    context.deleteDatabase(name)
+                    !path.exists() && listOf("-wal", "-shm", "-journal").none {
+                        java.io.File(path.path + it).exists()
+                    }
+                }.getOrDefault(false)
+                if (removed) ProjectStore.finishDeletion(context, id)
             }
         }
     }
