@@ -576,15 +576,30 @@ abstract class FieldixDatabase : RoomDatabase() {
 
     companion object {
         @Volatile private var INSTANCE: FieldixDatabase? = null
+        @Volatile private var OPEN_NAME: String? = null
 
-        fun getInstance(context: Context): FieldixDatabase =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    FieldixDatabase::class.java,
-                    "fieldix_local.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { INSTANCE = it }
+        /** Returns the database of the active project. Switching project opens that project's own file. */
+        fun getInstance(context: Context): FieldixDatabase {
+            val name = ProjectStore.dbName(ProjectStore.activeId(context))
+            return synchronized(this) {
+                val current = INSTANCE
+                if (current != null && OPEN_NAME == name) {
+                    current
+                } else {
+                    current?.close()
+                    Room.databaseBuilder(
+                        context.applicationContext,
+                        FieldixDatabase::class.java,
+                        name
+                    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                        .build()
+                        .also {
+                            INSTANCE = it
+                            OPEN_NAME = name
+                        }
+                }
             }
+        }
     }
 }
 
