@@ -1654,8 +1654,6 @@ private fun UnifiedPointEntryScreen(
         expandedSection = 2
         val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
         wptNo = next
-        date = todayJalali()
-        xUtm = ""; yUtm = ""; zUtm = ""
         lithology = ""; colour = ""; colourModifier = ""; contact = ""
         alteration = ""; weak = ""; moderate = ""; strong = ""; mineral = ""; indexMine = ""
         structure = ""; azimuth = ""; dip = ""; dipDirection = ""; length = ""; thickness = ""
