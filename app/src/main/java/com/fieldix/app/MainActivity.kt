@@ -67,6 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
@@ -180,6 +182,9 @@ class MainActivity : ComponentActivity() {
                 surface = CardSurface, onSurface = LightText,
                 surfaceVariant = pal().menuCard, onSurfaceVariant = SecondaryText
             )
+            CompositionLocalProvider(
+                LocalLayoutDirection provides (if (activeLanguage == "en") LayoutDirection.Ltr else LocalLayoutDirection.current)
+            ) {
             MaterialTheme(
                 colorScheme = scheme,
                 shapes = Shapes(
@@ -203,6 +208,10 @@ class MainActivity : ComponentActivity() {
                         AccountEntryScreen(
                             disclosureAccepted = disclosureAccepted,
                             onAcceptDisclosure = acceptDisclosure,
+                            onLanguageChange = { language ->
+                                activeLanguage = language
+                                prefs.edit().putString(PREF_LANGUAGE, language).apply()
+                            },
                             onSignedIn = { signedIn = true }
                         )
                     } else {
@@ -219,6 +228,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            }
         }
     }
 }
@@ -231,15 +241,15 @@ private fun StrataBackground() {
 
 private data class Section(val name: String, val detail: String)
 private val referenceListDefinitions = listOf(
-    "rock" to tr("Lithology | سنگ‌شناسی"),
-    "color" to tr("Colour | رنگ"),
-    "colorModifier" to tr("Colour Modifier | اصلاح‌کننده رنگ"),
-    "mineral" to tr("Mineral | کانی"),
-    "alterationWeak" to tr("Alt_Weak | دگرسانی ضعیف"),
-    "alterationModerate" to tr("Alt_Modrate | دگرسانی متوسط"),
-    "alterationStrong" to tr("Alt_Strong | دگرسانی شدید"),
-    "structure" to tr("Structur | ساختار"),
-    "typeFault" to tr("Type_Fault | نوع گسل")
+    "rock" to "Lithology | سنگ‌شناسی",
+    "color" to "Colour | رنگ",
+    "colorModifier" to "Colour Modifier | اصلاح‌کننده رنگ",
+    "mineral" to "Mineral | کانی",
+    "alterationWeak" to "Alt_Weak | دگرسانی ضعیف",
+    "alterationModerate" to "Alt_Modrate | دگرسانی متوسط",
+    "alterationStrong" to "Alt_Strong | دگرسانی شدید",
+    "structure" to "Structur | ساختار",
+    "typeFault" to "Type_Fault | نوع گسل"
 )
 private val sections = listOf(
     Section("WP & CS", tr("نقاط برداشت و مختصات")),
@@ -404,6 +414,8 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
         if (savedReferences != null) FieldixReferenceData.setImported(savedReferences)
     }
     var licenseStatus by remember { mutableStateOf(LicenseManager.getStatus(context)) }
+    // LicenseStatus contains localized text; re-read local status when the language changes.
+    LaunchedEffect(activeLanguage) { licenseStatus = LicenseManager.getStatus(context) }
     // Open the app without asking for the password again: fetch a fresh code with the saved session.
     LaunchedEffect(Unit) {
         if (!licenseStatus.isValid) {
@@ -2864,7 +2876,7 @@ private fun SettingsScreen(
             )
             referenceListDefinitions.forEach { (key, label) ->
                 GroupCard {
-                    Text(label, color = LightText, fontWeight = FontWeight.SemiBold)
+                    Text(tr(label), color = LightText, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (referenceFileNames[key].isNullOrBlank()) tr("فایلی برای این فهرست ثبت نشده است.") else tr("فایل ذخیره‌شده: ") + referenceFileNames[key],
                         color = SecondaryText, fontSize = 11.sp
@@ -2971,11 +2983,10 @@ private val GuideSections = listOf(
         "بعد از واریز، رسید را برای بات بفرستید. پس از بررسی، اشتراک فعال می‌شود."
     )),
     GuideSection("۳. ثبت یک نقطه", listOf(
-        "در صفحه‌ی اصلی، «شروع برداشت نقطه جدید» را بزنید.",
+        "ابتدا یک پروژه بسازید یا انتخاب کنید و سپس «شروع برداشت نقطه جدید» را بزنید.",
         "GPS گوشی را روشن کنید و «دریافت مختصات GPS» را بزنید.",
-        "شماره‌ی نقطه (WPT) را وارد کنید و «ثبت نقطه در پیش‌نویس» را بزنید.",
-        "بخش‌های سنگ‌شناسی، ساختار، گسل، کانی‌سازی و نمونه را به ترتیب پر کنید.",
-        "در صفحه‌ی اصلی، «ذخیره نهایی تمام اطلاعات نقطه» را بزنید. تا این مرحله، اطلاعات کامل ذخیره نمی‌شوند."
+        "شماره‌ی WPT را در تب WP & CS بررسی کنید؛ در صورت نیاز آن را دستی تغییر دهید.",
+        "بخش‌های مورد نیاز فرم را پر کنید و «ذخیره نهایی نقطه و شروع نقطه بعدی» را بزنید."
     )),
     GuideSection("۴. ورود دستی مقدار", listOf(
         "در فیلدهایی که فهرست مرجع دارند، دو فاصله در ابتدای متن بزنید تا ورود دستی فعال شود.",

@@ -129,11 +129,11 @@ fun LicenseScreen(
                 }
                 Text(status.message, color = LicenseText, fontSize = 13.sp)
                 if (status.isTrial) {
-                    LicenseRow(tr("پایان دوره آزمایشی"), java.text.DateFormat.getDateInstance().format(java.util.Date(status.trialEndsAt)))
+                    LicenseRow(tr("پایان دوره آزمایشی"), java.text.DateFormat.getDateInstance(java.text.DateFormat.DEFAULT, if (activeLanguage == "en") java.util.Locale.ENGLISH else java.util.Locale.getDefault()).format(java.util.Date(status.trialEndsAt)))
                 }
                 if (status.isValid) {
                     LicenseRow(tr("شناسه لایسنس"), status.licenseId)
-                    LicenseRow(tr("ویرایش"), status.edition)
+                    LicenseRow(tr("نوع اشتراک", "Subscription plan"), status.edition)
                     if (status.expiresAt != 0L) {
                         val daysLeft = ((status.expiresAt - System.currentTimeMillis()) / (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
                         LicenseRow(tr("روزهای باقی‌مانده", "Days remaining"), daysLeft.toString())
@@ -141,7 +141,7 @@ fun LicenseScreen(
                     LicenseRow(
                         tr("اعتبار"),
                         if (status.expiresAt == 0L) tr("دائمی")
-                        else java.text.DateFormat.getDateInstance().format(java.util.Date(status.expiresAt))
+                        else java.text.DateFormat.getDateInstance(java.text.DateFormat.DEFAULT, if (activeLanguage == "en") java.util.Locale.ENGLISH else java.util.Locale.getDefault()).format(java.util.Date(status.expiresAt))
                     )
                 }
             }
