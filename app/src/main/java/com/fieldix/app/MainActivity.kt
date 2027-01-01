@@ -1629,6 +1629,7 @@ private fun UnifiedPointEntryScreen(
     }
 
     fun resetForNextPoint() {
+        expandedSection = 1
         val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
         wptNo = next
         date = todayJalali()
@@ -1646,7 +1647,8 @@ private fun UnifiedPointEntryScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text(tr("WPT_NO: $wptNo  ·  تمام اطلاعات در یک ردیف", "WPT_NO: $wptNo  ·  all data in one row"), color = SubtleText, fontSize = 12.sp)
+                Text("WPT_NO: $wptNo", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(tr("تمام اطلاعات در یک ردیف", "All data in one row"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
         }
