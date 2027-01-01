@@ -3,6 +3,8 @@ package com.fieldix.app.licensing
 import com.fieldix.app.tr
 import com.fieldix.app.activeLanguage
 import com.fieldix.app.pal
+import com.fieldix.app.FieldworkReliefIcon
+import com.fieldix.app.ReliefMark
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -137,10 +139,9 @@ fun LicenseScreen(
                     }
                     Surface(color = statusColor.copy(alpha = 0.11f), shape = RoundedCornerShape(16.dp)) {
                         Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                            Icon(
-                                if (status.isValid) Icons.Filled.VerifiedUser else Icons.Filled.Key,
-                                contentDescription = null, tint = statusColor, modifier = Modifier.size(27.dp)
-                            )
+                            FieldworkReliefIcon(ReliefMark.CRYSTAL, Modifier.size(40.dp),
+                                surface = androidx.compose.ui.graphics.lerp(LicenseSurface, statusColor, 0.11f),
+                                accent = statusColor)
                         }
                     }
                 }
