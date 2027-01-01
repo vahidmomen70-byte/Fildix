@@ -551,11 +551,10 @@ private fun FieldixApp() {
                 initialRecord = null,
                 onBack = { page = "home" },
                 onSave = { record ->
-                    dao.upsertFieldPoint(record)
-                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putString("work_date", record.date).putString("geologist", record.geologist)
-                        .putString("profile_no", record.profileNo)
-                        .putInt(activeWptKey, (record.wptNo.toIntOrNull() ?: 0) + 1).apply()
+                    if (dao.hasWaypointNumber(record.wptNo.toInt())) {
+                        error(tr("این شماره نقطه قبلاً ثبت شده است.", "This waypoint number is already registered."))
+                    }
+                    dao.insertNewFieldPoint(record)
                 }
             )
             "entry_edit" -> {
@@ -1510,6 +1509,15 @@ private fun AccordionSection(
     }
 }
 
+private fun followingWaypointNumber(number: Int): Int =
+    if (number == Int.MAX_VALUE) 1 else number + 1
+
+private fun nextUnusedWaypointNumber(start: Int, used: Set<Int>): Int {
+    var next = start.coerceAtLeast(1)
+    while (next in used) next = followingWaypointNumber(next)
+    return next
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UnifiedPointEntryScreen(
@@ -1523,12 +1531,15 @@ private fun UnifiedPointEntryScreen(
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val today = remember { todayJalali() }
-    val suggestedNo = remember(points) {
-        val savedNext = points.maxOfOrNull { it.number.toIntOrNull() ?: 0 }?.plus(1) ?: 1
-        maxOf(savedNext, prefs.getInt(activeWptKey, 1)).toString().padStart(3, '0')
+    val usedWaypointNumbers = remember(points) { points.mapNotNull { it.number.toIntOrNull() }.toSet() }
+    val suggestedNo = remember(usedWaypointNumbers) {
+        val savedNext = usedWaypointNumbers.maxOrNull()?.let(::followingWaypointNumber) ?: 1
+        val preferred = prefs.getInt(activeWptKey, savedNext)
+        nextUnusedWaypointNumber(preferred, usedWaypointNumbers).toString().padStart(3, '0')
     }
 
     var wptNo by rememberSaveable { mutableStateOf(suggestedNo) }
+    var manualWaypointNumber by rememberSaveable { mutableStateOf(false) }
     var date by rememberSaveable { mutableStateOf(today) }
     var geologist by rememberSaveable {
         mutableStateOf(
@@ -1602,6 +1613,10 @@ private fun UnifiedPointEntryScreen(
     }
     val isEditing = initialRecord != null
 
+    LaunchedEffect(suggestedNo, isEditing) {
+        if (!isEditing && !manualWaypointNumber && !saving) wptNo = suggestedNo
+    }
+
     fun normalizeAngle(raw: String, min: Int, max: Int, width: Int): String? {
         if (raw.isBlank()) return ""
         val value = raw.trim().toIntOrNull() ?: return null
@@ -1650,10 +1665,10 @@ private fun UnifiedPointEntryScreen(
         if (xUtm.isBlank() && yUtm.isBlank()) autoGpsIfEnabled()
     }
 
-    fun resetForNextPoint() {
+    fun resetForNextPoint(nextNumber: Int) {
         expandedSection = 2
-        val next = ((wptNo.toIntOrNull() ?: 0) + 1).toString().padStart(3, '0')
-        wptNo = next
+        manualWaypointNumber = false
+        wptNo = nextNumber.toString().padStart(3, '0')
         date = todayJalali()
         xUtm = ""; yUtm = ""; zUtm = ""
         lithology = ""; colour = ""; colourModifier = ""; contact = ""
@@ -1669,7 +1684,8 @@ private fun UnifiedPointEntryScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("ثبت اطلاعات نقطه"), color = MineralGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("WPT_NO: $wptNo", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text("WPT_NO: $wptNo", color = MineralGreen, fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(enabled = !isEditing && !saving) { expandedSection = 1 })
                 Text(tr("تمام اطلاعات در یک ردیف", "All data in one row"), color = SubtleText, fontSize = 12.sp)
             }
             BackChip(onBack)
@@ -1711,7 +1727,19 @@ private fun UnifiedPointEntryScreen(
                     Column(Modifier.fillMaxWidth().padding(13.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                             Box(Modifier.weight(1f)) {
-                                OutlinedTextField(value = wptNo, onValueChange = {}, readOnly = true, label = { Text("WPT_NO") }, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(
+                                    value = wptNo,
+                                    onValueChange = { input ->
+                                        manualWaypointNumber = true
+                                        wptNo = input.mapNotNull { it.digitToIntOrNull() }.joinToString("")
+                                        message = ""
+                                    },
+                                    readOnly = isEditing || saving,
+                                    label = { Text("WPT_NO") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                             Box(Modifier.weight(1f)) {
                                 InputField(tr("Date (شمسی)"), date, { date = it })
@@ -1887,6 +1915,7 @@ private fun UnifiedPointEntryScreen(
         }
         Button(
             onClick = {
+                val manualNumber = wptNo.toIntOrNull()?.takeIf { it > 0 }
                 val az = normalizeAngle(azimuth, 0, 360, 3)
                 val dp = normalizeAngle(dip, 0, 90, 2)
                 val dd = if (dip.trim() == "90") "" else normalizeAngle(dipDirection, 0, 360, 3)
@@ -1898,6 +1927,14 @@ private fun UnifiedPointEntryScreen(
                 val thickOk = thickness.isBlank() || thickness.trim().replace(',', '.').toDoubleOrNull()?.let { it >= 0 } == true
 
                 when {
+                    !isEditing && manualNumber == null -> {
+                        message = tr("شماره نقطه معتبر را وارد کنید.")
+                        expandedSection = 1
+                    }
+                    !isEditing && manualNumber != null && manualNumber in usedWaypointNumbers -> {
+                        message = tr("این شماره نقطه قبلاً ثبت شده است.", "This waypoint number is already registered.")
+                        expandedSection = 1
+                    }
                     az == null || dp == null || dd == null || faz == null || fdp == null || fdd == null ->
                         message = tr("زاویه‌ها خارج از محدوده مجاز هستند.")
                     rake.isNotBlank() && rk == null ->
@@ -1905,8 +1942,9 @@ private fun UnifiedPointEntryScreen(
                     !lenOk || !thickOk ->
                         message = tr("Length و Thickness باید عدد غیرمنفی باشند.")
                     else -> {
+                        val finalWaypointNo = if (isEditing) initialRecord!!.wptNo else manualNumber!!.toString().padStart(3, '0')
                         val record = FieldPointEntity(
-                            wptNo = wptNo,
+                            wptNo = finalWaypointNo,
                             date = date.trim(),
                             geologist = geologist.trim(),
                             profileNo = profileNo.trim(),
@@ -1939,7 +1977,7 @@ private fun UnifiedPointEntryScreen(
                             id = initialRecord?.id ?: 0,
                             fid = initialRecord?.fid.orEmpty(),
                             propBhTr = propBhTr,
-                            picNum = wptNo,
+                            picNum = finalWaypointNo,
                             description = description.trim(),
                             drillName = drillName.trim(),
                             drillAzimuth = drillAzimuth.trim(),
@@ -1955,11 +1993,13 @@ private fun UnifiedPointEntryScreen(
                                     message = tr("اطلاعات نقطه $wptNo با موفقیت ویرایش شد.", "Point $wptNo data was updated.")
                                     onBack()
                                 } else {
-                                    prefs.edit().putString("work_date", date.trim())
-                                        .putString("geologist", geologist.trim()).putString("profile_no", profileNo.trim())
-                                        .putInt(activeWptKey, (wptNo.toIntOrNull() ?: 0) + 1).apply()
-                                    message = tr("نقطه $wptNo با تمام اطلاعات در یک ردیف ذخیره شد.", "Point $wptNo was saved with all data in one row.")
-                                    resetForNextPoint()
+                                    val savedNumber = record.wptNo.toInt()
+                                    val nextNumber = nextUnusedWaypointNumber(followingWaypointNumber(savedNumber), usedWaypointNumbers + savedNumber)
+                                    prefs.edit().putString("work_date", record.date)
+                                        .putString("geologist", record.geologist).putString("profile_no", record.profileNo)
+                                        .putInt(activeWptKey, nextNumber).apply()
+                                    message = tr("نقطه ${record.wptNo} با تمام اطلاعات در یک ردیف ذخیره شد.", "Point ${record.wptNo} was saved with all data in one row.")
+                                    resetForNextPoint(nextNumber)
                                     savedCount++
                                     formListState.scrollToItem(0)
                                 }
