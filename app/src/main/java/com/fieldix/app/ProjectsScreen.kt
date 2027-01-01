@@ -36,8 +36,15 @@ fun ProjectsScreen(onBack: () -> Unit, startCreating: Boolean = false) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextButton(onClick = onBack) { Text(tr("بازگشت", "Back")) }
-        Text(tr("پروژه‌ها", "Projects"), color = MineralGreen, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("پروژه‌ها", "Projects"), color = LightText, fontSize = 24.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, pal().secondary.copy(alpha = 0.28f))) {
+                Text(tr("بازگشت", "Back"), color = LightText)
+            }
+        }
         Text(
             tr("هر پروژه اطلاعات جدا دارد و شماره‌ی نقاط آن از ۱ شروع می‌شود. با انتخاب یک پروژه، برنامه روی اطلاعات همان پروژه باز می‌شود.",
                "Each project has its own data, and its point numbers start from 1. Selecting a project opens the app with that project's data."),
@@ -58,9 +65,15 @@ fun ProjectsScreen(onBack: () -> Unit, startCreating: Boolean = false) {
                 border = BorderStroke(1.dp, if (isActive) MineralGreen.copy(alpha = 0.35f) else pal().secondary.copy(alpha = 0.16f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(label, color = LightText, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    if (isActive) Text(tr("فعال", "Active"), color = MineralGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (isActive) {
+                        Surface(color = MineralGreen.copy(alpha = 0.12f), shape = RoundedCornerShape(9.dp)) {
+                            Text(tr("فعال", "Active"), color = MineralGreen, fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                        }
+                    }
                     if (project.id != ProjectStore.DEFAULT_ID) {
                         TextButton(
                             onClick = { deleteId = project.id },

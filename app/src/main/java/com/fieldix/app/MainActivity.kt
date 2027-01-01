@@ -701,6 +701,8 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
                     else -> tr("فعال‌سازی لایسنس")
                 },
                 activeProject = ProjectStore.active(context).let { if (it.id == ProjectStore.DEFAULT_ID) tr("پروژه‌ی اصلی", "Main project") else it.name },
+                projectReady = canRecordNewPoint,
+                pointCount = points.size,
                 onProjects = {
                     openProjectCreation = false
                     page = "projects"
@@ -780,7 +782,7 @@ private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun HomeTile(
     title: String, icon: ImageVector, modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    metric: String? = null, onClick: () -> Unit
 ) {
     val accent = MineralGreen
     Card(
@@ -795,11 +797,18 @@ private fun HomeTile(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.10f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(23.dp))
+                }
+                if (metric != null) {
+                    Text(metric, color = accent, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                }
             }
             Text(title, color = LightText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -812,14 +821,16 @@ private fun HomeScreen(
     onSection: (String) -> Unit, onRecorded: () -> Unit, onExport: () -> Unit,
     onAbout: () -> Unit, onLicense: () -> Unit, licenseLabel: String,
     draftWaypoint: Waypoint?, pendingCount: Int, onFinalizePoint: () -> Unit,
-    activeProject: String = "", onProjects: () -> Unit = {}
+    activeProject: String = "", projectReady: Boolean = false,
+    pointCount: Int = 0, onProjects: () -> Unit = {}
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("FIELDIX", color = LightText, fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Box(Modifier.width(30.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(MineralGreen))
             Text(tr("سامانه ثبت اطلاعات صحرایی زمین‌شناسی"), color = SubtleText, fontSize = 12.sp)
         }
         Card(
@@ -831,9 +842,16 @@ private fun HomeScreen(
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.width(3.dp).height(34.dp).clip(RoundedCornerShape(2.dp))
+                    .background(if (projectReady) MineralGreen else SecondaryText.copy(alpha = 0.4f)))
                 Column(Modifier.weight(1f)) {
                     Text(tr("پروژه فعال", "Active project"), color = SubtleText, fontSize = 12.sp)
                     Text(activeProject, color = LightText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                Surface(color = MenuCardSurface, shape = RoundedCornerShape(10.dp)) {
+                    Text(if (projectReady) tr("تغییر", "Change") else tr("انتخاب", "Select"),
+                        color = MineralGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                 }
             }
         }
@@ -876,7 +894,7 @@ private fun HomeScreen(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Modifier.weight(1f), onClick = onRecorded)
+            HomeTile(tr("نقاط ثبت‌شده", "Recorded points"), Icons.Filled.LocationOn, Modifier.weight(1f), metric = pointCount.toString(), onClick = onRecorded)
             HomeTile(tr("خروجی Excel"), Icons.Filled.Download, Modifier.weight(1f), onClick = onExport)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1373,19 +1391,22 @@ private fun FormTabBar(selected: Int, onSelect: (Int) -> Unit) {
         labels.forEachIndexed { index, label ->
             val number = index + 1
             val isSelected = selected == number
-            Column(
+            Box(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp))
                     .background(if (isSelected) MenuCardSurface else Color.Transparent)
-                    .selectable(selected = isSelected, onClick = { onSelect(number) })
-                    .padding(vertical = 7.dp, horizontal = 1.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .selectable(selected = isSelected, onClick = { onSelect(number) }),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     label, color = if (isSelected) MineralGreen else LightText,
+                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 1.dp),
                     fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 11.sp
                 )
+                if (isSelected) {
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
+                        .width(16.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(MineralGreen))
+                }
             }
         }
     }
@@ -1403,7 +1424,9 @@ private fun FormPanel(title: String, content: @Composable ColumnScope.() -> Unit
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.width(3.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(MineralGreen))
                 Text(title, color = LightText, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
             content()
@@ -2250,16 +2273,17 @@ private fun RecordedPointsScreen(
                             modifier = Modifier.fillMaxWidth().clickable { onPointClick(point.number) },
                             colors = CardDefaults.cardColors(containerColor = CardSurface),
                             shape = RoundedCornerShape(18.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                            border = BorderStroke(1.dp, MineralGreen.copy(alpha = 0.14f))
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                            border = BorderStroke(1.dp, SecondaryText.copy(alpha = 0.16f))
                         ) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(tr("نقطه ${point.number}", "Point ${point.number}"), color = MineralGreen, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.weight(1f))
                                     TextButton(onClick = { onEditPoint(point.number) }) { Text(tr("ویرایش")) }
                                     Text(tr("مشاهده جزئیات  ›"), color = MineralGreen, fontSize = 12.sp)
                                 }
+                                HorizontalDivider(color = SecondaryText.copy(alpha = 0.14f))
                                 Text(tr("تاریخ: ${point.date}  |  پروفیل: ${point.profile}", "Date: ${point.date}  |  Profile: ${point.profile}"), color = LightText)
                                 Text(tr("زمین‌شناس: ${point.geologist}", "Geologist: ${point.geologist}"), color = SecondaryText)
                                 Text("X: ${point.x}   Y: ${point.y}   Z: ${point.z}", color = SecondaryText)
@@ -2733,7 +2757,7 @@ private fun SettingsSection(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(CardSurface)
-            .border(1.dp, SecondaryText.copy(alpha = if (expanded) 0.26f else 0.16f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (expanded) MineralGreen.copy(alpha = 0.30f) else SecondaryText.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp),
@@ -2746,8 +2770,9 @@ private fun SettingsSection(
             Text(if (expanded) "▴" else "▾", color = MineralGreen, fontSize = 16.sp)
         }
         if (expanded) {
+            HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = SecondaryText.copy(alpha = 0.15f))
             Column(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 content = content
             )
