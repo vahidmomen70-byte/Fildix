@@ -351,6 +351,17 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
     var projectReminderDismissed by rememberSaveable { mutableStateOf(false) }
     var openProjectCreation by rememberSaveable { mutableStateOf(false) }
     val hasNamedProject = ProjectStore.all(context).any { it.id != ProjectStore.DEFAULT_ID }
+    fun hasActiveNamedProject(): Boolean = ProjectStore.active(context).id != ProjectStore.DEFAULT_ID
+    val canRecordNewPoint = hasActiveNamedProject()
+    val registrationPages = setOf("entry", "wp", "fault", "structural", "minalt", "lithology", "section")
+    val registrationBlocked = !canRecordNewPoint && page in registrationPages
+    val displayPage = if (registrationBlocked) "home" else page
+    LaunchedEffect(registrationBlocked) {
+        if (registrationBlocked) {
+            projectReminderDismissed = false
+            page = "home"
+        }
+    }
     LaunchedEffect(Unit) { DailyExcelWorker.schedule(context.applicationContext) }
     var selected by rememberSaveable { mutableStateOf("") }
     val settingsPrefs = remember(context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -452,24 +463,30 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale)) {
     Surface(Modifier.fillMaxSize(), color = Navy) {
         Box(Modifier.fillMaxSize()) {
-        if (page == "home" && !hasNamedProject) {
-            // The startup reminder replaces the generic home tip for users without a named project.
+        if (displayPage == "home" && !canRecordNewPoint) {
+            // A named active project is required before recording a new point.
             if (!projectReminderDismissed) {
                 AlertDialog(
                     onDismissRequest = { projectReminderDismissed = true },
-                    title = { Text(tr("ایجاد پروژه", "Create a project"), fontWeight = FontWeight.Bold) },
+                    title = { Text(tr("پروژه الزامی است", "Project required"), fontWeight = FontWeight.Bold) },
                     text = {
-                        Text(tr(
-                            "قبل از شروع برداشت، یک پروژه جدید بسازید تا اطلاعات صحرایی و شماره نقاط جداگانه ذخیره شوند.",
-                            "Before starting a survey, create a project to keep its field data and point numbers separate."
+                        Text(if (hasNamedProject) tr(
+                            "برای ثبت نقطه جدید، ابتدا یک پروژه ساخته‌شده را انتخاب کنید.",
+                            "Select a named project before recording a new point."
+                        ) else tr(
+                            "برای ثبت نقطه جدید، ابتدا باید یک پروژه بسازید.",
+                            "Create a project before recording a new point."
                         ))
                     },
                     confirmButton = {
                         Button(onClick = {
                             projectReminderDismissed = true
-                            openProjectCreation = true
+                            openProjectCreation = !hasNamedProject
                             page = "projects"
-                        }) { Text(tr("ساخت پروژه", "Create project")) }
+                        }) {
+                            Text(if (hasNamedProject) tr("انتخاب پروژه", "Select project")
+                            else tr("ساخت پروژه", "Create project"))
+                        }
                     },
                     dismissButton = {
                         TextButton(onClick = { projectReminderDismissed = true }) {
@@ -479,9 +496,9 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
                 )
             }
         } else {
-            FirstVisitTip(page)
+            FirstVisitTip(displayPage)
         }
-        when (page) {
+        when (displayPage) {
             "about" -> AboutScreen(onBack = { page = "home" }, onGuide = { page = "guide" })
             "guide" -> GuideScreen { page = "about" }
             "settings" -> SettingsScreen(
@@ -585,6 +602,9 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
                 initialRecord = null,
                 onBack = { page = "home" },
                 onSave = { record ->
+                    check(hasActiveNamedProject()) {
+                        tr("برای ثبت نقطه جدید ابتدا یک پروژه فعال انتخاب کنید.", "Select a named project before recording a new point.")
+                    }
                     if (dao.hasWaypointNumber(record.wptNo.toInt())) {
                         error(tr("این شماره نقطه قبلاً ثبت شده است.", "This waypoint number is already registered."))
                     }
@@ -653,7 +673,11 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
             else -> HomeScreen(
                 onSettings = { page = "settings" },
                 onSection = {
-                    if (!licenseStatus.canCollect) page = "license" else page = "entry"
+                    when {
+                        !hasActiveNamedProject() -> projectReminderDismissed = false
+                        !licenseStatus.canCollect -> page = "license"
+                        else -> page = "entry"
+                    }
                 },
                 onRecorded = { page = "recorded" },
                 onExport = { page = "export" },
@@ -673,7 +697,9 @@ private fun FieldixApp(onSignedOut: () -> Unit) {
                 pendingCount = pendingLithology.size + pendingMinAlt.size + pendingStructural.size + pendingFaults.size + pendingSamples.size,
                 onFinalizePoint = {
                     val point = draftWaypoint
-                    if (point != null) scope.launch {
+                    if (!hasActiveNamedProject()) {
+                        projectReminderDismissed = false
+                    } else if (point != null) scope.launch {
                         dao.savePointBundle(
                             WaypointEntity(point.number, point.date, point.geologist, point.profile, point.x, point.y, point.z),
                             pendingLithology.map { LithologyEntity(waypointNo=it.waypoint, lithology=it.lithology, colour=it.colour, colourModifier=it.colourModifier, contact=it.contact) },
